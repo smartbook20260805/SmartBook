@@ -5,3 +5,4 @@ dist/
 tmp/
 site-build.tar.gz
 npm-debug.log*
+wrangler.deploy.jsonc
