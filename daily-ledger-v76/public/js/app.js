@@ -185,6 +185,7 @@
     return legacyTransactions.length > 0 || legacyAccounts.some((account) => Number(account.initialBalance || 0) !== 0 || !["cash", "bank", "post", "credit"].includes(account.id));
   }
   function renderImportSetting() {
+    $("legacyImportOpenButton").hidden = LOCAL_MODE;
     if (LOCAL_MODE) {
       $("importSettingLabel").textContent = "資料保存位置";
       $("importSettingTitle").textContent = "目前這台裝置";
@@ -2425,6 +2426,62 @@
     renderAll();
     renderImportSetting();
     await syncCloudData(true);
+  });
+  $("legacyImportOpenButton").addEventListener("click", () => {
+    $("legacyImportStatus").hidden = true;
+    $("legacyImportStatus").classList.remove("error");
+    $("legacyImportDialog").showModal();
+  });
+  ["closeLegacyImport", "cancelLegacyImport"].forEach((id) =>
+    $(id).addEventListener("click", () => $("legacyImportDialog").close())
+  );
+  $("legacyImportForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const status = $("legacyImportStatus");
+    const button = $("legacyImportSubmit");
+    status.hidden = true;
+    status.classList.remove("error");
+    let backup;
+    try {
+      backup = JSON.parse($("legacyImportJson").value);
+      if (!backup || !Array.isArray(backup.accounts) || !Array.isArray(backup.transactions) || !backup.customTitles || typeof backup.customTitles !== "object" || Array.isArray(backup.customTitles)) {
+        throw new Error("資料格式不符，請使用舊帳本的完整資料內容。");
+      }
+      if (!backup.accounts.length || backup.accounts.length > 200 || backup.transactions.length > 20000) {
+        throw new Error("帳戶或交易筆數不正確，請確認貼上的是完整資料。");
+      }
+    } catch (error) {
+      status.textContent = error instanceof SyntaxError ? "資料格式無法辨識，請確認內容完整後再貼上。" : error.message;
+      status.classList.add("error");
+      status.hidden = false;
+      return;
+    }
+    const defaultAccountNames = { cash: "現金", bank: "銀行", post: "郵局", credit: "信用卡" };
+    const hasCurrentData = transactions.length > 0 || accounts.some((account) => !defaultAccountNames[account.id] || account.name !== defaultAccountNames[account.id] || Number(account.initialBalance || 0) !== 0);
+    if (hasCurrentData && !window.confirm("目前帳號已有資料。匯入會以舊帳本的帳戶、交易、分類與範本完整取代目前內容，確定繼續嗎？")) return;
+    const incomingAccounts = normalizeAccounts(backup.accounts);
+    const incomingTransactions = backup.transactions;
+    const incomingCustomTitles = normalizeCustomTitles(backup.customTitles);
+    const incomingCategories = normalizeCategories(backup.customTitles.__categories);
+    const incomingTemplates = Array.isArray(backup.customTitles.__templates) ? backup.customTitles.__templates : [];
+    button.disabled = true;
+    button.textContent = "正在搬移…";
+    try {
+      await api("/api/categories", { method: "PUT", body: JSON.stringify({ categories: incomingCategories }) });
+      await api("/api/templates", { method: "PUT", body: JSON.stringify({ templates: incomingTemplates }) });
+      await api("/api/data", { method: "PUT", body: JSON.stringify({ accounts: incomingAccounts, transactions: incomingTransactions, customTitles: incomingCustomTitles }) });
+      await enterApp(currentUser);
+      $("legacyImportJson").value = "";
+      $("legacyImportDialog").close();
+      notify(`搬移完成：${incomingAccounts.length} 個帳戶、${incomingTransactions.length} 筆交易`);
+    } catch (error) {
+      status.textContent = error.message || "搬移失敗，請確認連線後再試。";
+      status.classList.add("error");
+      status.hidden = false;
+    } finally {
+      button.disabled = false;
+      button.textContent = "匯入舊帳本";
+    }
   });
   $("addButton").addEventListener("click", () => openTransactionForm());
   $("quickAddButton").addEventListener("click", () => openTransactionForm());
