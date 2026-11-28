@@ -42,8 +42,20 @@
   let selectedMainCategory = "";
   let customCategories = { expense: [], income: [], advance: [], receivable: [] };
   const CATEGORY_KEY = "daily-ledger-categories-v1";
+  let categoryEditTarget = null;
+  const categoryIconChoices = [
+    ["📁", "分類"], ["🍜", "麵食"], ["🍱", "便當"], ["🍕", "披薩"], ["🧃", "飲品"], ["🧼", "清潔用品"], ["🧻", "衛生用品"], ["👶", "育兒"],
+    ["🍽️", "餐飲"], ["🥗", "食材"], ["🍰", "甜點"], ["☕", "咖啡"], ["🏠", "住家"], ["🛋️", "家具"], ["🧹", "清潔"], ["💡", "水電"],
+    ["📱", "電信"], ["💻", "3C"], ["📦", "網購"], ["🛍️", "購物"], ["👕", "服飾"], ["💄", "美妝"], ["🧴", "日用品"], ["🎁", "禮物"],
+    ["👨‍👩‍👧", "家庭"], ["🐶", "寵物"], ["🐱", "貓咪"], ["🐾", "動物"], ["🩺", "醫療"], ["🏥", "醫院"], ["💊", "藥品"], ["🦷", "牙科"],
+    ["🧘", "健康"], ["🏃", "運動"], ["⚽", "球類"], ["🚗", "汽車"], ["🛵", "機車"], ["🚲", "單車"], ["⛽", "加油"], ["🅿️", "停車"],
+    ["🚇", "捷運"], ["🚌", "公車"], ["🚄", "火車"], ["✈️", "旅行"], ["🏨", "住宿"], ["🏖️", "度假"], ["🎬", "電影"], ["🎮", "遊戲"],
+    ["🎵", "音樂"], ["🎤", "表演"], ["🎨", "藝術"], ["📚", "學習"], ["✏️", "文具"], ["🧸", "玩具"], ["🌱", "園藝"], ["🌻", "花卉"],
+    ["💼", "工作"], ["💰", "薪資"], ["📈", "投資"], ["📊", "股利"], ["🏦", "銀行"], ["💳", "信用卡"], ["🪙", "金錢"], ["🧾", "帳單"],
+    ["🛡️", "保險"], ["🏛️", "金融"], ["🧮", "稅務"], ["🔧", "維修"], ["🔌", "電器"], ["📷", "攝影"], ["🎉", "慶祝"], ["❤️", "其他"]
+  ];
   function normalizeCategories(value) {
-    return Object.fromEntries(["expense", "income", "advance", "receivable"].map((type) => [type, (Array.isArray(value?.[type]) ? value[type] : []).filter((group) => group && typeof group.name === "string" && group.name.trim()).slice(0, 100).map((group) => ({ name: group.name.trim().slice(0, 40), items: [...new Set((Array.isArray(group.items) ? group.items : []).filter((name) => typeof name === "string" && name.trim()).map((name) => name.trim().slice(0, 40)))].slice(0, 100) }))]));
+    return Object.fromEntries(["expense", "income", "advance", "receivable"].map((type) => [type, (Array.isArray(value?.[type]) ? value[type] : []).filter((group) => group && typeof group.name === "string" && group.name.trim()).slice(0, 100).map((group) => ({ name: group.name.trim().slice(0, 40), icon: typeof group.icon === "string" ? group.icon.trim().slice(0, 8) : "", itemIcons: group.itemIcons && typeof group.itemIcons === "object" && !Array.isArray(group.itemIcons) ? Object.fromEntries(Object.entries(group.itemIcons).filter(([name, icon]) => typeof name === "string" && typeof icon === "string" && name.trim() && icon.trim()).slice(0, 100).map(([name, icon]) => [name.trim().slice(0, 40), icon.trim().slice(0, 8)])) : {}, items: [...new Set((Array.isArray(group.items) ? group.items : []).filter((name) => typeof name === "string" && name.trim()).map((name) => name.trim().slice(0, 40)))].slice(0, 100) }))]));
   }
   let transactionTemplates = [];
   const TEMPLATE_KEY = "daily-ledger-templates-v1";
@@ -185,14 +197,18 @@
     return legacyTransactions.length > 0 || legacyAccounts.some((account) => Number(account.initialBalance || 0) !== 0 || !["cash", "bank", "post", "credit"].includes(account.id));
   }
   function renderImportSetting() {
-    $("legacyImportOpenButton").hidden = LOCAL_MODE;
+    $("exportBackupButton").hidden = LOCAL_MODE;
     if (LOCAL_MODE) {
+      $("legacyImportOpenButton").hidden = false;
+      $("legacyImportOpenButton").textContent = "匯入登入版備份";
       $("importSettingLabel").textContent = "資料保存位置";
       $("importSettingTitle").textContent = "目前這台裝置";
-      $("importStatusText").textContent = "帳戶與交易只保存在這個瀏覽器。清除網站資料或更換裝置後，資料不會自動同步。";
+      $("importStatusText").textContent = "資料只保存在這個瀏覽器；可匯入登入版備份，但之後不會自動同步。";
       $("importLocalButton").hidden = true;
       return;
     }
+    $("legacyImportOpenButton").hidden = false;
+    $("legacyImportOpenButton").textContent = "從舊網站搬移";
     const importChoice = localStorage.getItem(`daily-ledger-import-choice-${currentUser.id}`);
     const hasLegacyData = legacyDataIsMeaningful();
     if (importChoice === "imported") {
@@ -212,6 +228,26 @@
     }
     $("importStatusText").textContent = "這台裝置目前沒有可匯入的舊記帳資料。";
     $("importLocalButton").hidden = true;
+  }
+  function downloadAccountBackup() {
+    const backup = {
+      format: "daily-ledger-backup",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      accounts,
+      transactions,
+      customTitles: { ...customTitles, __categories: customCategories, __templates: transactionTemplates }
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `日常帳本備份_${today()}.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    notify("帳本備份已下載，請到免登入版匯入此檔案");
   }
   function configureModeUI() {
     if (!LOCAL_MODE) return;
@@ -544,26 +580,77 @@
     "股利收入": "🤏🏻", "維修": "🔧", "居家維修": "🔧", "車輛保養": "🔧", "修繕": "🔧"
   };
   function categoryIcon(name, fallback = "記") {
-    return categoryIconMap[name] || String(fallback || name || "記").trim().slice(0, 1);
+    return categoryIconMap[name] || String(fallback || name || "記").trim() || "記";
   }
   function transactionCategoryIcon(transaction) {
     if (transaction.type === "transfer") return "🔄";
     if (transaction.type === "stock") return "📈";
     const title = transaction.title || transaction.stockName || "";
-    const parent = transaction.mainCategory || categoryGroupsForType(transaction.type).find((group) => group.items.includes(title))?.name;
-    const fallback = parent ? categoryGroupsForType(transaction.type).find((group) => group.name === parent)?.icon : "記";
-    return categoryIcon(title, categoryIcon(parent || "", fallback));
+    const groups = categoryGroupsForType(transaction.type);
+    const parent = transaction.mainCategory || groups.find((group) => group.items.includes(title))?.name;
+    const group = groups.find((entry) => entry.name === parent);
+    return group?.itemIcons?.[title] || categoryIcon(title, categoryIcon(parent || "", group?.icon || "記"));
   }
   const commonTitles = Object.fromEntries(Object.entries(categoryGroups).map(([type, groups]) => [type, groups.flatMap((group) => group.items)]));
   function categoryGroupsForType(type) {
-    const groups = (categoryGroups[type] || []).map((group) => ({ ...group, items: [...group.items] }));
+    const groups = (categoryGroups[type] || []).map((group) => ({ ...group, items: [...group.items], itemIcons: { ...(group.itemIcons || {}) } }));
     if (customTitles[type]?.length) groups.push({ name: "自訂", icon: "自", items: [...customTitles[type]] });
     for (const custom of customCategories[type] || []) {
       const existing = groups.find((group) => group.name === custom.name);
-      if (existing) existing.items = [...new Set([...existing.items, ...custom.items])];
-      else groups.push({ name: custom.name, icon: "自", items: [...custom.items] });
+      if (existing) {
+        existing.items = [...new Set([...existing.items, ...custom.items])];
+        existing.icon = custom.icon || existing.icon;
+        existing.itemIcons = { ...(existing.itemIcons || {}), ...(custom.itemIcons || {}) };
+      } else groups.push({ name: custom.name, icon: custom.icon || "自", itemIcons: { ...(custom.itemIcons || {}) }, items: [...custom.items] });
     }
     return groups;
+  }
+  function isCustomMainCategory(type, name) {
+    return (customCategories[type] || []).some((group) => group.name === name);
+  }
+  function isCustomSubCategory(type, parent, name) {
+    return (customCategories[type] || []).some((group) => group.name === parent && group.items.includes(name));
+  }
+  function renderCategoryIconChoices() {
+    const select = $("categoryAddIcon");
+    if (!select.options.length) select.innerHTML = categoryIconChoices.map(([icon, label]) => `<option value="${escapeHtml(icon)}">${escapeHtml(icon)}　${escapeHtml(label)}</option>`).join("");
+    updateCategoryIconPreview();
+  }
+  function updateCategoryIconPreview() {
+    const preview = $("categoryIconPreview");
+    if (preview) preview.textContent = $("categoryAddIcon").value || "📁";
+  }
+  function resetCategoryEditor() {
+    categoryEditTarget = null;
+    $("categoryAddKind").disabled = false;
+    $("categoryAddButton").textContent = "新增";
+    $("categoryEditCancel").hidden = true;
+    $("categoryAddStatus").textContent = "可自行新增主分類或子分類。";
+  }
+  function startCategoryEdit(kind, name) {
+    const type = els.form.elements.type.value;
+    const parent = kind === "main" ? name : selectedMainCategory;
+    const group = (customCategories[type] || []).find((entry) => entry.name === parent);
+    if (!group) return;
+    selectedMainCategory = parent;
+    renderCategoryPicker();
+    categoryEditTarget = { type, kind, parent, name };
+    $("categoryAddKind").value = kind;
+    $("categoryAddKind").disabled = true;
+    $("categoryAddName").value = name;
+    $("categoryAddIcon").value = kind === "main" ? (group.icon || "📁") : (group.itemIcons?.[name] || group.icon || "📁");
+    if (![...$("categoryAddIcon").options].some((option) => option.value === $("categoryAddIcon").value)) $("categoryAddIcon").value = "📁";
+    $("categoryAddButton").textContent = "儲存修改";
+    $("categoryEditCancel").hidden = false;
+    $("categoryAddStatus").textContent = `修改${kind === "main" ? "主分類" : "子分類"}「${name}」及其圖示。`;
+    updateCategoryAddLabel();
+    updateCategoryIconPreview();
+    $("categoryAddName").focus();
+  }
+  async function persistCategories(next) {
+    if (LOCAL_MODE) localStorage.setItem(CATEGORY_KEY, JSON.stringify(next));
+    else await api("/api/categories", { method: "PUT", body: JSON.stringify({ categories: next }) });
+    customCategories = next;
   }
   function refreshCommonTitles() {
     const type = els.form.elements.type.value;
@@ -577,13 +664,14 @@
     $("categoryPickerButton").querySelector("span").textContent = title ? `已選：${title}` : "選擇主分類、子分類";
   }
   function renderCategoryPicker() {
+    renderCategoryIconChoices();
     const groups = categoryGroupsForType(els.form.elements.type.value);
     if (!groups.some((group) => group.name === selectedMainCategory)) selectedMainCategory = groups[0]?.name || "";
-    $("mainCategoryList").innerHTML = groups.map((group) => `<button type="button" class="category-option${group.name === selectedMainCategory ? " active" : ""}" data-main-category="${escapeHtml(group.name)}" aria-pressed="${group.name === selectedMainCategory}"><span class="category-icon" aria-hidden="true">${escapeHtml(categoryIcon(group.name, group.icon))}</span><span class="category-option-label">${escapeHtml(group.name)}</span><span class="category-option-chevron" aria-hidden="true">›</span></button>`).join("");
+    $("mainCategoryList").innerHTML = groups.map((group) => `<div class="category-option-row"><button type="button" class="category-option${group.name === selectedMainCategory ? " active" : ""}" data-main-category="${escapeHtml(group.name)}" aria-pressed="${group.name === selectedMainCategory}"><span class="category-icon" aria-hidden="true">${escapeHtml(categoryIcon(group.name, group.icon))}</span><span class="category-option-label">${escapeHtml(group.name)}</span><span class="category-option-chevron" aria-hidden="true">›</span></button>${isCustomMainCategory(els.form.elements.type.value, group.name) ? `<button type="button" class="category-edit-button" data-edit-main="${escapeHtml(group.name)}" aria-label="編輯主分類 ${escapeHtml(group.name)}">✎</button>` : ""}</div>`).join("");
     const selected = groups.find((group) => group.name === selectedMainCategory);
     const selectedTitle = $("title").value.trim();
     $("subCategoryList").innerHTML = selected?.items.length
-      ? selected.items.map((name) => `<button type="button" class="category-option${name === selectedTitle ? " active" : ""}" data-sub-category="${escapeHtml(name)}" aria-pressed="${name === selectedTitle}"><span class="category-icon" aria-hidden="true">${escapeHtml(categoryIcon(name, selected.icon))}</span><span class="category-option-label">${escapeHtml(name)}</span><span class="category-option-check" aria-hidden="true">✓</span></button>`).join("")
+      ? selected.items.map((name) => `<div class="category-option-row"><button type="button" class="category-option${name === selectedTitle ? " active" : ""}" data-sub-category="${escapeHtml(name)}" aria-pressed="${name === selectedTitle}"><span class="category-icon" aria-hidden="true">${escapeHtml(selected.itemIcons?.[name] || categoryIcon(name, selected.icon))}</span><span class="category-option-label">${escapeHtml(name)}</span><span class="category-option-check" aria-hidden="true">✓</span></button>${isCustomSubCategory(els.form.elements.type.value, selected.name, name) ? `<button type="button" class="category-edit-button" data-edit-sub="${escapeHtml(name)}" aria-label="編輯子分類 ${escapeHtml(name)}">✎</button>` : ""}</div>`).join("")
       : `<p class="category-empty">尚無子分類，可在下方選擇「子分類」並新增。</p>`;
     $("categoryPickerTitle").closest(".category-picker-header").querySelector(".category-picker-selection").textContent = selectedMainCategory ? `目前瀏覽：${selectedMainCategory}` : "請先選擇主分類";
     updateCategoryAddLabel();
@@ -2165,7 +2253,9 @@
     .querySelectorAll('input[name="type"]')
     .forEach((el) => el.addEventListener("change", toggleTransactionFields));
   $("categoryPickerButton").addEventListener("click", openCategoryPicker);
-  $("categoryAddKind").addEventListener("change", updateCategoryAddLabel);
+  $("categoryAddKind").addEventListener("change", () => { resetCategoryEditor(); updateCategoryAddLabel(); });
+  $("categoryAddIcon").addEventListener("change", updateCategoryIconPreview);
+  $("categoryEditCancel").addEventListener("click", () => { resetCategoryEditor(); $("categoryAddName").value = ""; renderCategoryPicker(); });
   $("categoryAddForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     const name = $("categoryAddName").value.trim();
@@ -2174,27 +2264,79 @@
     const parent = selectedMainCategory;
     const groups = categoryGroupsForType(type);
     const status = $("categoryAddStatus");
+    const icon = $("categoryAddIcon").value || "📁";
     if (!name) { status.textContent = "請輸入分類名稱"; return; }
+    if (categoryEditTarget) {
+      const edit = categoryEditTarget;
+      if (edit.type !== type || (edit.kind === "main") !== isMain) { status.textContent = "請先取消修改，再切換分類類型"; return; }
+      const duplicate = isMain
+        ? groups.some((group) => group.name === name && group.name !== edit.name)
+        : groups.find((group) => group.name === edit.parent)?.items.some((item) => item === name && item !== edit.name);
+      if (duplicate) { status.textContent = "這個分類名稱已經存在"; return; }
+      const next = normalizeCategories(customCategories);
+      const target = next[type].find((group) => group.name === (isMain ? edit.name : edit.parent));
+      if (!target) { status.textContent = "找不到這個自訂分類，請重新開啟分類選單"; return; }
+      if (isMain) {
+        target.name = name;
+        target.icon = icon;
+        selectedMainCategory = name;
+        if ($("title").dataset.mainCategory === edit.name) $("title").dataset.mainCategory = name;
+      } else {
+        const index = target.items.indexOf(edit.name);
+        if (index < 0) { status.textContent = "找不到這個子分類，請重新開啟分類選單"; return; }
+        target.items[index] = name;
+        target.itemIcons = { ...(target.itemIcons || {}) };
+        delete target.itemIcons[edit.name];
+        target.itemIcons[name] = icon;
+        if ($("title").value.trim() === edit.name && $("title").dataset.mainCategory === edit.parent) {
+          $("title").value = name;
+          $("commonTitle").value = name;
+          $("title").dataset.categoryTitle = name;
+          updateCategoryPickerButton(name);
+        }
+      }
+      $("categoryAddButton").disabled = true;
+      try {
+        await persistCategories(next);
+        const renamedTransactions = transactions.map((transaction) => {
+          if (transaction.type !== type) return transaction;
+          if (isMain && transaction.mainCategory === edit.name) return { ...transaction, mainCategory: name };
+          if (!isMain && transaction.mainCategory === edit.parent && transaction.title === edit.name) return { ...transaction, title: name };
+          return transaction;
+        });
+        if (renamedTransactions.some((transaction, index) => transaction !== transactions[index])) {
+          transactions = renamedTransactions;
+          saveTransactions();
+        }
+        resetCategoryEditor();
+        $("categoryAddName").value = "";
+        refreshCommonTitles(); renderCategoryPicker();
+        status.textContent = `已修改「${isMain ? name : `${edit.parent}／${name}`}」；相關交易也已更新。`;
+      } catch (error) { status.textContent = error.message || "儲存失敗，請重試"; }
+      finally { $("categoryAddButton").disabled = false; }
+      return;
+    }
     if (isMain ? groups.some((group) => group.name === name) : groups.find((group) => group.name === parent)?.items.includes(name)) { status.textContent = "這個分類名稱已經存在"; return; }
     if (!isMain && !parent) { status.textContent = "請先選擇左側的主分類"; return; }
     const next = normalizeCategories(customCategories);
     let target = next[type].find((group) => group.name === (isMain ? name : parent));
     if (!target) {
       if (next[type].length >= 100) { status.textContent = "自訂主分類已達 100 個上限"; return; }
-      target = { name: isMain ? name : parent, items: [] }; next[type].push(target);
+      target = { name: isMain ? name : parent, icon: isMain ? icon : "", itemIcons: {}, items: [] }; next[type].push(target);
     }
-    if (!isMain) {
+    if (isMain) target.icon = icon;
+    else {
       if (target.items.length >= 100) { status.textContent = "此主分類的自訂子分類已達 100 個上限"; return; }
       target.items.push(name);
+      target.itemIcons = { ...(target.itemIcons || {}), [name]: icon };
     }
     $("categoryAddButton").disabled = true;
     try {
-      if (LOCAL_MODE) localStorage.setItem(CATEGORY_KEY, JSON.stringify(next));
-      else await api("/api/categories", { method: "PUT", body: JSON.stringify({ categories: next }) });
-      customCategories = next;
+      await persistCategories(next);
       selectedMainCategory = isMain ? name : parent;
       $("categoryAddName").value = "";
       if (isMain) $("categoryAddKind").value = "sub";
+      resetCategoryEditor();
       refreshCommonTitles(); renderCategoryPicker();
       status.textContent = isMain ? `已新增「${name}」，可以接著新增子分類。` : `已新增「${parent}／${name}」。`;
     } catch (error) { status.textContent = error.message || "儲存失敗，請重試"; }
@@ -2237,12 +2379,17 @@
   });
   $("closeCategoryPicker").addEventListener("click", closeCategoryPicker);
   $("mainCategoryList").addEventListener("click", (event) => {
+    const edit = event.target.closest("button[data-edit-main]");
+    if (edit) { startCategoryEdit("main", edit.dataset.editMain); return; }
     const button = event.target.closest("button[data-main-category]");
     if (!button) return;
+    if (categoryEditTarget) resetCategoryEditor();
     selectedMainCategory = button.dataset.mainCategory;
     renderCategoryPicker();
   });
   $("subCategoryList").addEventListener("click", (event) => {
+    const edit = event.target.closest("button[data-edit-sub]");
+    if (edit) { startCategoryEdit("sub", edit.dataset.editSub); return; }
     const button = event.target.closest("button[data-sub-category]");
     if (!button) return;
     $("title").value = button.dataset.subCategory;
@@ -2430,6 +2577,20 @@
   $("legacyImportOpenButton").addEventListener("click", () => {
     $("legacyImportStatus").hidden = true;
     $("legacyImportStatus").classList.remove("error");
+    $("legacyImportFile").value = "";
+    if (LOCAL_MODE) {
+      $("legacyImportTitle").textContent = "匯入登入版帳本";
+      $("legacyImportNote").textContent = "請選擇從登入版「設定」下載的備份檔。iPhone 可到「檔案 App > 下載項目」選擇。匯入會取代免登入版目前的帳戶、交易、分類與範本。";
+      $("legacyImportJsonLabel").hidden = true;
+      $("legacyImportFileLabel").hidden = false;
+      $("legacyImportSubmit").textContent = "匯入免登入版";
+    } else {
+      $("legacyImportTitle").textContent = "搬移舊網站帳本";
+      $("legacyImportNote").textContent = "貼上舊帳本資料內容後匯入。匯入會以舊帳本的帳戶、交易、分類與範本取代目前帳號內容。";
+      $("legacyImportJsonLabel").hidden = false;
+      $("legacyImportFileLabel").hidden = true;
+      $("legacyImportSubmit").textContent = "匯入舊帳本";
+    }
     $("legacyImportDialog").showModal();
   });
   ["closeLegacyImport", "cancelLegacyImport"].forEach((id) =>
@@ -2443,46 +2604,90 @@
     status.classList.remove("error");
     let backup;
     try {
-      backup = JSON.parse($("legacyImportJson").value);
+      let raw;
+      if (LOCAL_MODE) {
+        const file = $("legacyImportFile").files?.[0];
+        if (!file) throw new Error("請先選擇登入版下載的帳本備份檔。");
+        raw = await file.text();
+      } else raw = $("legacyImportJson").value;
+      backup = JSON.parse(raw);
       if (!backup || !Array.isArray(backup.accounts) || !Array.isArray(backup.transactions) || !backup.customTitles || typeof backup.customTitles !== "object" || Array.isArray(backup.customTitles)) {
-        throw new Error("資料格式不符，請使用舊帳本的完整資料內容。");
+        throw new Error("資料格式不符，請選擇完整的日常帳本備份檔。");
       }
       if (!backup.accounts.length || backup.accounts.length > 200 || backup.transactions.length > 20000) {
         throw new Error("帳戶或交易筆數不正確，請確認貼上的是完整資料。");
       }
+      if (backup.customTitles.__templates !== undefined && (!Array.isArray(backup.customTitles.__templates) || backup.customTitles.__templates.length > 100)) {
+        throw new Error("範本資料格式不正確，請重新下載備份檔。");
+      }
     } catch (error) {
-      status.textContent = error instanceof SyntaxError ? "資料格式無法辨識，請確認內容完整後再貼上。" : error.message;
+      status.textContent = error instanceof SyntaxError ? "備份檔內容無法辨識，請重新下載後再選取。" : error.message;
       status.classList.add("error");
       status.hidden = false;
       return;
     }
     const defaultAccountNames = { cash: "現金", bank: "銀行", post: "郵局", credit: "信用卡" };
-    const hasCurrentData = transactions.length > 0 || accounts.some((account) => !defaultAccountNames[account.id] || account.name !== defaultAccountNames[account.id] || Number(account.initialBalance || 0) !== 0);
-    if (hasCurrentData && !window.confirm("目前帳號已有資料。匯入會以舊帳本的帳戶、交易、分類與範本完整取代目前內容，確定繼續嗎？")) return;
+    const hasCustomData = transactionTemplates.length > 0 || ["expense", "income", "advance", "receivable"].some((type) => customCategories[type]?.length || customTitles[type]?.length);
+    const hasCurrentData = transactions.length > 0 || hasCustomData || accounts.some((account) => !defaultAccountNames[account.id] || account.name !== defaultAccountNames[account.id] || Number(account.initialBalance || 0) !== 0 || (account.currency || "TWD") !== "TWD" || account.includeInNetWorth === false);
+    const confirmMessage = LOCAL_MODE
+      ? "免登入版目前已有資料。匯入會以登入版備份完整取代免登入版目前的帳戶、交易、分類與範本，確定繼續嗎？"
+      : "目前帳號已有資料。匯入會以舊帳本的帳戶、交易、分類與範本完整取代目前內容，確定繼續嗎？";
+    if (hasCurrentData && !window.confirm(confirmMessage)) return;
     const incomingAccounts = normalizeAccounts(backup.accounts);
     const incomingTransactions = backup.transactions;
     const incomingCustomTitles = normalizeCustomTitles(backup.customTitles);
     const incomingCategories = normalizeCategories(backup.customTitles.__categories);
     const incomingTemplates = Array.isArray(backup.customTitles.__templates) ? backup.customTitles.__templates : [];
     button.disabled = true;
-    button.textContent = "正在搬移…";
+    button.textContent = LOCAL_MODE ? "正在匯入…" : "正在搬移…";
     try {
-      await api("/api/categories", { method: "PUT", body: JSON.stringify({ categories: incomingCategories }) });
-      await api("/api/templates", { method: "PUT", body: JSON.stringify({ templates: incomingTemplates }) });
-      await api("/api/data", { method: "PUT", body: JSON.stringify({ accounts: incomingAccounts, transactions: incomingTransactions, customTitles: incomingCustomTitles }) });
-      await enterApp(currentUser);
+      if (LOCAL_MODE) {
+        const importedValues = new Map([
+          [ACCOUNT_KEY, JSON.stringify(incomingAccounts)],
+          [TRANSACTION_KEY, JSON.stringify(incomingTransactions)],
+          [CUSTOM_TITLES_KEY, JSON.stringify(incomingCustomTitles)],
+          [CATEGORY_KEY, JSON.stringify(incomingCategories)],
+          [TEMPLATE_KEY, JSON.stringify(incomingTemplates)]
+        ]);
+        const previousValues = new Map([...importedValues.keys()].map((key) => [key, localStorage.getItem(key)]));
+        try {
+          for (const [key, value] of importedValues) localStorage.setItem(key, value);
+        } catch (error) {
+          for (const [key, value] of previousValues) {
+            try {
+              if (value === null) localStorage.removeItem(key);
+              else localStorage.setItem(key, value);
+            } catch {}
+          }
+          throw error;
+        }
+        accounts = incomingAccounts;
+        transactions = incomingTransactions;
+        customTitles = incomingCustomTitles;
+        customCategories = incomingCategories;
+        transactionTemplates = incomingTemplates;
+        renderAll();
+        renderTemplates();
+      } else {
+        await api("/api/categories", { method: "PUT", body: JSON.stringify({ categories: incomingCategories }) });
+        await api("/api/templates", { method: "PUT", body: JSON.stringify({ templates: incomingTemplates }) });
+        await api("/api/data", { method: "PUT", body: JSON.stringify({ accounts: incomingAccounts, transactions: incomingTransactions, customTitles: incomingCustomTitles }) });
+        await enterApp(currentUser);
+      }
       $("legacyImportJson").value = "";
+      $("legacyImportFile").value = "";
       $("legacyImportDialog").close();
       notify(`搬移完成：${incomingAccounts.length} 個帳戶、${incomingTransactions.length} 筆交易`);
     } catch (error) {
-      status.textContent = error.message || "搬移失敗，請確認連線後再試。";
+      status.textContent = error.message || (LOCAL_MODE ? "匯入失敗，請確認備份檔後重試。" : "搬移失敗，請確認連線後再試。");
       status.classList.add("error");
       status.hidden = false;
     } finally {
       button.disabled = false;
-      button.textContent = "匯入舊帳本";
+      button.textContent = LOCAL_MODE ? "匯入免登入版" : "匯入舊帳本";
     }
   });
+  $("exportBackupButton").addEventListener("click", downloadAccountBackup);
   $("addButton").addEventListener("click", () => openTransactionForm());
   $("quickAddButton").addEventListener("click", () => openTransactionForm());
   $("emptyAddButton").addEventListener("click", () => openTransactionForm());
@@ -2551,3 +2756,4 @@
   $("monthlyReportMonth").value = currentMonth();
   initializeAuth();
 })();
+

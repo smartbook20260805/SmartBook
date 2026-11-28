@@ -51,6 +51,49 @@ dialog{border:0;padding:0;border-radius:16px;width:min(580px,calc(100% - 28px));
   .category-picker-panel .category-add-form button{grid-column:1/-1}
 }
 
+/* Custom category editing: compact pencil controls and an icon picker that fits phones. */
+.category-option-row{display:flex;align-items:center;gap:5px;min-width:0}
+.category-option-row>.category-option{flex:1;min-width:0}
+.category-edit-button{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border:1px solid #dfe7e2;border-radius:11px;background:#fffefa;color:var(--green);font-size:1rem;cursor:pointer;box-shadow:0 2px 8px rgba(25,60,53,.06)}
+.category-edit-button:hover,.category-edit-button:focus-visible{border-color:var(--green);background:#edf5f1;outline:0}
+.category-picker-panel .category-add-form{grid-template-columns:90px minmax(120px,1fr) 120px auto;align-items:end}
+.category-icon-field{display:flex;align-items:center;gap:7px;min-width:0}
+.category-icon-field select{flex:1;min-width:0}
+#categoryIconPreview{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border:1px solid #dfe7e2;border-radius:12px;background:#eef5f1;font:1.3rem "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.category-form-actions{display:flex;align-items:center;gap:6px;min-width:0}
+.category-form-actions button{white-space:nowrap}
+.category-picker-panel .category-add-form #categoryAddStatus{grid-column:1/-1}
+@media(max-width:560px){
+  .category-picker-panel .category-add-form{grid-template-columns:82px minmax(0,1fr) 92px;gap:7px;padding:10px}
+  .category-form-actions{grid-column:1/-1}
+  .category-form-actions button{flex:1}
+  #categoryIconPreview{flex-basis:32px;width:32px;height:36px;font-size:1.12rem}
+  .category-icon-field{gap:4px}
+  .category-picker-panel .category-add-form #categoryAddStatus{font-size:.72rem}
+}
+@media(max-width:380px){
+  .category-picker-panel .category-add-form{grid-template-columns:70px minmax(0,1fr) 78px;gap:6px;padding:8px}
+  .category-picker-panel .category-add-form label{font-size:.7rem}
+  .category-edit-button{flex-basis:32px;width:32px;height:34px}
+  #categoryIconPreview{flex-basis:28px;width:28px}
+}
+
+.import-settings-actions{display:grid;gap:7px;min-width:142px}
+.import-settings-actions button{width:100%}
+.legacy-import-file-label input{display:block;width:100%;margin-top:8px;border:1px solid var(--line);border-radius:9px;background:#fff;padding:10px;color:var(--ink);font-size:.8rem}
+@media(max-width:700px){.settings-card .import-settings-actions{grid-column:1/-1;width:100%}}
+
+/* Keep the original transaction row with the category icon between date and title. */
+.transaction-item{grid-template-columns:60px 46px minmax(0,1fr) auto auto!important}
+@media(max-width:850px) and (min-width:561px){.transaction-item{grid-template-columns:54px 42px minmax(0,1fr) auto auto!important;gap:10px!important}}
+@media(max-width:560px){
+  .transaction-item{grid-template-columns:42px 36px minmax(0,1fr)!important;padding:15px 0!important;gap:8px!important}
+  .transaction-category-icon{grid-column:2!important;grid-row:1/3!important;align-self:center}
+  .transaction-item .transaction-main{grid-column:3!important;grid-row:1!important;padding-right:76px!important}
+  .transaction-item .amount{grid-column:3!important;grid-row:2!important;justify-self:end;padding:0!important;min-width:0}
+  .transaction-item .item-actions{grid-column:3!important;grid-row:1!important;position:absolute!important;top:8px!important;right:0!important;display:flex;gap:2px;justify-content:flex-end}
+}
+
 /* v75：交易紀錄分類圖示手機版定位 */
 @media(max-width:560px){
   .transaction-item{grid-template-columns:42px 36px minmax(0,1fr)!important;gap:8px!important}
@@ -61,6 +104,7 @@ dialog{border:0;padding:0;border-radius:16px;width:min(580px,calc(100% - 28px));
 }
 .date-swipe-hint{margin:16px 4px 6px;color:var(--muted);font-size:.72rem;text-align:center}
 .week-picker{display:block;margin-top:0}
+.legacy-import-dialog{width:min(720px,calc(100% - 24px))}.legacy-import-dialog form{padding:22px}.legacy-import-note{color:var(--muted);line-height:1.6}.legacy-import-label{display:block;font-weight:700;margin:16px 0 7px}.legacy-import-dialog textarea{display:block;width:100%;min-height:220px;max-height:45vh;border:1px solid var(--line);border-radius:10px;padding:12px;background:#fff;color:var(--ink);font:13px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical}.legacy-import-dialog textarea:focus{outline:2px solid rgba(45,117,101,.2);border-color:var(--green)}.legacy-import-status{padding:10px 12px;border-radius:8px;background:#f2f6f3;color:var(--ink);overflow-wrap:anywhere}.legacy-import-status.error{background:#f8e9e7;color:var(--red)}@media(max-width:560px){.legacy-import-dialog form{padding:18px}.legacy-import-dialog textarea{min-height:180px;font-size:12px}.legacy-import-dialog .form-actions{display:grid;grid-template-columns:1fr 1fr}.legacy-import-dialog .form-actions button{width:100%}}
 .week-nav-button{display:none}
 .week-days{display:flex;gap:7px;overflow-x:auto;padding:3px 2px 10px;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .week-days::-webkit-scrollbar{display:none}
@@ -275,15 +319,3 @@ body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
   .category-picker-panel .category-add-form button{grid-column:1/-1}
 }
 
-.legacy-import-dialog{width:min(720px,calc(100% - 24px))}.legacy-import-dialog form{padding:22px}.legacy-import-note{color:var(--muted);line-height:1.6}.legacy-import-label{display:block;font-weight:700;margin:16px 0 7px}.legacy-import-dialog textarea{display:block;width:100%;min-height:220px;max-height:45vh;border:1px solid var(--line);border-radius:10px;padding:12px;background:#fff;color:var(--ink);font:13px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical}.legacy-import-dialog textarea:focus{outline:2px solid rgba(45,117,101,.2);border-color:var(--green)}.legacy-import-status{padding:10px 12px;border-radius:8px;background:#f2f6f3;color:var(--ink);overflow-wrap:anywhere}.legacy-import-status.error{background:#f8e9e7;color:var(--red)}@media(max-width:560px){.legacy-import-dialog form{padding:18px}.legacy-import-dialog textarea{min-height:180px;font-size:12px}.legacy-import-dialog .form-actions{display:grid;grid-template-columns:1fr 1fr}.legacy-import-dialog .form-actions button{width:100%}}
-
-/* Keep the original transaction row with the category icon between date and title. */
-.transaction-item{grid-template-columns:60px 46px minmax(0,1fr) auto auto!important}
-@media(max-width:850px) and (min-width:561px){.transaction-item{grid-template-columns:54px 42px minmax(0,1fr) auto auto!important;gap:10px!important}}
-@media(max-width:560px){
-  .transaction-item{grid-template-columns:42px 36px minmax(0,1fr)!important;padding:15px 0!important;gap:8px!important}
-  .transaction-category-icon{grid-column:2!important;grid-row:1/3!important;align-self:center}
-  .transaction-item .transaction-main{grid-column:3!important;grid-row:1!important;padding-right:76px!important}
-  .transaction-item .amount{grid-column:3!important;grid-row:2!important;justify-self:end;padding:0!important;min-width:0}
-  .transaction-item .item-actions{grid-column:3!important;grid-row:1!important;position:absolute!important;top:8px!important;right:0!important;display:flex;gap:2px;justify-content:flex-end}
-}

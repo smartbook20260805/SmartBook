@@ -169,7 +169,17 @@ async function handleApi(request, env, pathname) {
       const types = ["expense", "income", "advance", "receivable"];
       const value = body.categories;
       if (!value || typeof value !== "object" || types.some((type) => !Array.isArray(value[type]) || value[type].length > 100 || value[type].some((group) => !group || typeof group.name !== "string" || !group.name.trim() || group.name.length > 40 || !Array.isArray(group.items) || group.items.length > 100 || group.items.some((name) => typeof name !== "string" || !name.trim() || name.length > 40)))) return json({ error: "分類格式不正確或超過數量上限" }, 400);
-      const categories = Object.fromEntries(types.map((type) => [type, value[type].map((group) => ({ name: group.name.trim(), items: [...new Set(group.items.map((name) => name.trim()))] }))]));
+      const categories = Object.fromEntries(types.map((type) => [type, value[type].map((group) => ({
+        name: group.name.trim(),
+        icon: typeof group.icon === "string" ? group.icon.trim().slice(0, 8) : "",
+        itemIcons: group.itemIcons && typeof group.itemIcons === "object" && !Array.isArray(group.itemIcons)
+          ? Object.fromEntries(Object.entries(group.itemIcons)
+              .filter(([name, icon]) => typeof name === "string" && typeof icon === "string" && name.trim() && icon.trim())
+              .slice(0, 100)
+              .map(([name, icon]) => [name.trim().slice(0, 40), icon.trim().slice(0, 8)]))
+          : {},
+        items: [...new Set(group.items.map((name) => name.trim()))]
+      }))]));
       const encoded = JSON.stringify(categories);
       await env.DB.prepare("INSERT INTO user_data (user_id, accounts_json, transactions_json, custom_titles_json, updated_at) VALUES (?, '[]', '[]', json_object('__categories', json(?)), ?) ON CONFLICT(user_id) DO UPDATE SET custom_titles_json = json_set(user_data.custom_titles_json, '$.__categories', json(?)), updated_at = excluded.updated_at").bind(user.id, encoded, Math.floor(Date.now() / 1000), encoded).run();
       return json({ ok: true });
@@ -232,3 +242,4 @@ export default {
     return new Response(body, { headers: { "content-type": asset.type, "cache-control": url.pathname.endsWith(".html") || url.pathname === "/" ? "no-cache" : "public, max-age=3600" } });
   }
 };
+

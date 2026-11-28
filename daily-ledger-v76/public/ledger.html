@@ -15,8 +15,8 @@
   <link rel="manifest" href="manifest.webmanifest?v=66">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/app-icon-180.png?v=66">
   <link rel="icon" type="image/png" sizes="192x192" href="assets/app-icon-192.png?v=66">
-  <link rel="stylesheet" href="css/style-v76.css?migration=20261128f">
-  <script src="js/app-v76.js?migration=20261128f" defer></script>
+  <link rel="stylesheet" href="css/style-v76.css?migration=20261128g">
+  <script src="js/app-v76.js?migration=20261128g" defer></script>
 </head>
 <body class="auth-pending">
   <dialog id="accountChoiceDialog" class="account-choice-dialog" aria-labelledby="accountChoiceTitle">
@@ -141,8 +141,11 @@
           <article class="settings-card import-settings-card" id="importBanner">
             <div class="settings-icon amber" aria-hidden="true">↥</div>
             <div class="settings-card-content"><p id="importSettingLabel">裝置舊資料</p><strong id="importSettingTitle">找到這台裝置原本的記帳資料</strong><small id="importStatusText">正在檢查這台裝置…</small></div>
-            <button class="primary-button" id="importLocalButton" type="button" hidden>匯入舊資料</button>
-<button class="secondary-button" id="legacyImportOpenButton" type="button">從舊網站搬移</button>
+            <div class="import-settings-actions">
+              <button class="primary-button" id="importLocalButton" type="button" hidden>匯入舊資料</button>
+              <button class="secondary-button" id="legacyImportOpenButton" type="button">從舊網站搬移</button>
+              <button class="secondary-button" id="exportBackupButton" type="button" hidden>下載帳本備份</button>
+            </div>
           </article>
           <article class="settings-card version-switch-card">
             <div class="settings-icon green" aria-hidden="true">⇄</div>
@@ -277,7 +280,8 @@
         <form id="categoryAddForm" class="category-add-form">
           <label>新增分類<select id="categoryAddKind"><option value="main">主分類</option><option value="sub">子分類</option></select></label>
           <label><span id="categoryAddLabel">主分類名稱</span><input id="categoryAddName" maxlength="40" required placeholder="輸入名稱"></label>
-          <button type="submit" id="categoryAddButton" class="primary-button">新增</button>
+          <label>分類圖示<div class="category-icon-field"><span id="categoryIconPreview" aria-hidden="true">📁</span><select id="categoryAddIcon" aria-label="選擇分類圖示"></select></div></label>
+          <div class="category-form-actions"><button type="submit" id="categoryAddButton" class="primary-button">新增</button><button type="button" id="categoryEditCancel" class="secondary-button" hidden>取消修改</button></div>
           <p id="categoryAddStatus" role="status">可自行新增主分類或子分類。</p>
         </form>
       </section>
@@ -396,9 +400,13 @@
         <div><p class="section-kicker">DATA TRANSFER</p><h2 id="legacyImportTitle">搬移舊網站帳本</h2></div>
         <button class="icon-button" type="button" id="closeLegacyImport" aria-label="關閉">×</button>
       </div>
-      <p class="legacy-import-note">貼上舊帳本資料內容後匯入。匯入會以舊帳本的帳戶、交易、分類與範本取代目前帳號內容。</p>
-      <label class="legacy-import-label" for="legacyImportJson">舊帳本資料</label>
-      <textarea id="legacyImportJson" rows="8" spellcheck="false" autocomplete="off" placeholder="貼上舊帳本資料…" required></textarea>
+      <p class="legacy-import-note" id="legacyImportNote">貼上舊帳本資料內容後匯入。匯入會以舊帳本的帳戶、交易、分類與範本取代目前帳號內容。</p>
+      <label class="legacy-import-label" id="legacyImportJsonLabel" for="legacyImportJson">舊帳本資料
+        <textarea id="legacyImportJson" rows="8" spellcheck="false" autocomplete="off" placeholder="貼上舊帳本資料…"></textarea>
+      </label>
+      <label class="legacy-import-label legacy-import-file-label" id="legacyImportFileLabel" for="legacyImportFile" hidden>選擇登入版下載的備份檔
+        <input id="legacyImportFile" type="file" accept=".json,application/json">
+      </label>
       <p id="legacyImportStatus" class="legacy-import-status" role="status" aria-live="polite" hidden></p>
       <div class="form-actions">
         <button class="secondary-button" type="button" id="cancelLegacyImport">取消</button>
@@ -409,3 +417,4 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
+
