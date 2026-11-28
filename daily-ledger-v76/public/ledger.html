@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#193c35">
+  <title>日常帳本｜收支與代墊管理</title>
+  <meta name="description" content="日常帳本是繁體中文個人記帳工具，可管理收入、支出、代墊、應收款、帳戶轉帳、股票損益，並提供月報與年報分析。">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <link rel="canonical" href="https://daily-ledger-tw.cc5132020.chatgpt.site/">
+  <meta name="application-name" content="日常帳本">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="日常帳本">
+  <link rel="manifest" href="manifest.webmanifest?v=66">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/app-icon-180.png?v=66">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/app-icon-192.png?v=66">
+  <link rel="stylesheet" href="css/style-v76.css">
+  <script src="js/app-v76.js" defer></script>
+</head>
+<body class="auth-pending">
+  <dialog id="accountChoiceDialog" class="account-choice-dialog" aria-labelledby="accountChoiceTitle">
+    <div class="account-choice-header"><h2 id="accountChoiceTitle">選擇帳戶</h2><button type="button" class="icon-button" id="closeAccountChoice" aria-label="關閉帳戶選單">×</button></div>
+    <div id="accountChoiceList" class="account-choice-list"></div>
+  </dialog>
+  <section class="auth-screen" id="authScreen">
+    <div class="auth-brand"><p class="eyebrow">MY DAILY LEDGER</p><h1>日常帳本</h1><p>登入後，手機與電腦都能使用同一份帳本。</p></div>
+    <form class="auth-card" id="authForm">
+      <div class="auth-mode-tabs" role="tablist" aria-label="登入或註冊"><button type="button" class="active" id="loginModeButton">登入</button><button type="button" id="registerModeButton">註冊</button></div>
+      <h2 id="authTitle">歡迎回來</h2>
+      <p id="authDescription">使用你的 Email 與密碼登入。</p>
+      <label>Email<input id="authEmail" type="email" autocomplete="email" required maxlength="254" placeholder="name@example.com"></label>
+      <label>密碼<span class="password-input-wrap"><input id="authPassword" type="password" autocomplete="current-password" required minlength="8" maxlength="128" placeholder="至少 8 個字元"><button class="password-toggle" id="passwordToggle" type="button" aria-label="顯示密碼" aria-pressed="false"><span class="eye-icon" aria-hidden="true"></span></button></span></label>
+      <p class="auth-error" id="authError" role="alert" hidden></p>
+      <button class="primary-button auth-submit" id="authSubmit" type="submit">登入</button>
+      <small>你的帳戶與交易資料會加密傳送並依帳號分開保存。</small>
+    </form>
+  </section>
+  <header class="site-header">
+    <div>
+      <p class="eyebrow">MY DAILY LEDGER</p>
+      <h1>日常帳本</h1>
+      <p class="subtitle">把每一筆生活，好好收進來。</p>
+      <span class="mode-badge" id="modeBadge">雲端帳號版</span>
+    </div>
+    <div class="header-actions">
+      <button class="secondary-button" id="accountButton" type="button">帳戶管理</button>
+      <button class="primary-button" id="addButton" type="button"><span>＋</span> 新增一筆</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="app-view active" id="homeView" data-view="home">
+      <section class="summary-grid" aria-label="本月統計">
+        <article class="summary-card income"><p>本月收入</p><strong id="incomeTotal">$0</strong><small id="incomeCount">0 筆收入</small></article>
+        <article class="summary-card expense"><p>本月支出</p><strong id="expenseTotal">$0</strong><small id="expenseCount">0 筆支出</small></article>
+        <article class="summary-card balance"><p>本月結餘</p><strong id="balanceTotal">$0</strong><small>收入減去支出</small></article>
+        <article class="summary-card advance"><p>未收回代墊</p><strong id="advanceTotal">$0</strong><small id="advanceCount">0 筆待收回</small></article>
+        <article class="summary-card receivable"><p>未收應收款</p><strong id="receivableTotal">$0</strong><small id="receivableCount">0 筆待收款</small></article>
+        <article class="summary-card stock"><p>本月股票損益</p><strong id="stockTotal">$0</strong><small id="stockCount">0 筆股票紀錄</small></article>
+      </section>
+      <section class="home-actions">
+        <button class="quick-action primary" id="quickAddButton" type="button"><span>＋</span><strong>新增交易</strong><small>快速記下一筆</small></button>
+        <button class="quick-action" type="button" data-go-view="calendar"><span>▦</span><strong>查看月曆</strong><small>按日期找紀錄</small></button>
+        <button class="quick-action" type="button" data-go-view="monthly"><span>↗</span><strong>收支分析</strong><small>查看本月成果</small></button>
+      </section>
+      <section class="content-card">
+        <div class="toolbar">
+          <div><p class="section-kicker">TRANSACTIONS</p><h2>交易紀錄</h2></div>
+          <div class="filters">
+            <label class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="搜尋項目或對象"></label>
+            <select id="typeFilter" aria-label="依類型篩選"><option value="all">全部類型</option><option value="income">收入</option><option value="expense">支出</option><option value="stock">股票獲利</option><option value="advance">代墊</option><option value="receivable">應收款</option><option value="transfer">轉帳</option></select>
+            <input id="monthFilter" type="month" aria-label="依月份篩選">
+          </div>
+        </div>
+        <p class="date-swipe-hint">← 左右滑動選擇日期 →</p>
+        <div class="week-picker"><button class="week-nav-button" id="previousWeek" type="button" aria-label="上一週" hidden>‹</button><div id="weekDays" class="week-days" aria-label="選擇交易日期"></div><button class="week-nav-button" id="nextWeek" type="button" aria-label="下一週" hidden>›</button></div>
+        <div class="selected-date-row"><strong id="selectedDateLabel"></strong><button class="text-button" id="showWholeMonth" type="button">顯示整月</button></div>
+        <div id="transactionList" class="transaction-list"></div>
+        <div id="emptyState" class="empty-state" hidden><div>✦</div><h3>還沒有符合的紀錄</h3><p>新增第一筆交易，開始整理你的日常。</p><button class="text-button" type="button" id="emptyAddButton">新增交易</button></div>
+      </section>
+    </section>
+
+    <section class="app-view" id="ledgerView" data-view="ledger" hidden>
+      <section class="account-overview standalone-account-overview">
+        <div class="account-overview-heading"><div><p class="section-kicker">ACCOUNTS</p><h2>帳戶總覽</h2></div><button class="text-button" id="manageAccountsButton" type="button">管理帳戶</button></div>
+        <div class="net-worth-summary"><div><p>NET WORTH</p><span>淨資產</span></div><strong id="netWorthTotal">$0</strong><small id="netWorthDetail">資產 $0 · 負債 $0</small></div>
+        <div id="accountOverview" class="account-overview-groups"></div>
+      </section>
+    </section>
+
+    <section class="app-view" id="calendarView" data-view="calendar" hidden>
+      <section class="analysis-section">
+        <div class="analysis-heading"><div><p class="section-kicker">CALENDAR</p><h2>收支月曆</h2></div><input id="calendarMonth" type="month" aria-label="月曆月份"></div>
+        <div class="calendar-weekdays"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+        <div id="calendarGrid" class="calendar-grid"></div>
+        <div class="calendar-day-panel"><div class="calendar-day-heading"><h3 id="calendarDayTitle">當日交易</h3><strong id="calendarDayNet">$0</strong></div><div id="calendarDayList"></div></div>
+      </section>
+    </section>
+
+    <section class="app-view" id="monthlyView" data-view="monthly" hidden>
+      <section class="analysis-section">
+        <div class="analysis-heading"><div><p class="section-kicker">MONTHLY REPORT</p><h2>月收支分析</h2></div><input id="monthlyReportMonth" type="month" aria-label="月報月份"></div>
+        <div class="analysis-metrics with-stock"><article class="income"><p>月收入</p><strong id="monthlyIncome">$0</strong></article><article class="expense"><p>月支出</p><strong id="monthlyExpense">$0</strong></article><article class="stock"><p>股票損益</p><strong id="monthlyStock">$0</strong></article><article><p>月結餘</p><strong id="monthlyBalance">$0</strong></article><article><p>儲蓄率</p><strong id="monthlySavings">—</strong></article></div>
+        <div class="monthly-dashboard-grid">
+          <article class="report-panel comparison-panel"><div class="report-panel-heading"><h3>月份財務比較</h3><span id="comparisonLabel" class="panel-note">與上月比較</span></div><div id="monthlyComparison" class="comparison-list"></div></article>
+          <article class="report-panel usage-panel"><h3>本月收支使用率</h3><div class="usage-heading"><strong id="monthlyUsageRate">—</strong><span>支出占收入</span></div><div class="usage-track"><span id="monthlyUsageBar"></span></div><p id="monthlyUsageText" class="usage-text"></p></article>
+          <article class="report-panel advice-panel"><h3>財務建議</h3><div id="financialAdvice" class="advice-list"></div></article>
+        </div>
+        <article class="report-panel six-month-panel"><div class="report-panel-heading"><div><h3>近 6 個月財務趨勢</h3><p>收入、支出、代墊與股票損益比較</p></div><div class="chart-legend"><span class="income-dot"></span>收入 <span class="expense-dot"></span>支出 <span class="advance-dot"></span>代墊 <span class="stock-dot"></span>股票</div></div><div id="sixMonthTrend" class="six-month-trend"><canvas id="sixMonthTrendCanvas" role="img" aria-label="近六個月收入、支出、代墊與股票損益折線圖"></canvas><div id="trendTooltip" class="trend-tooltip" hidden></div><div id="trendMonthLabels" class="trend-month-labels" aria-hidden="true"></div><div id="trendAccessibleData" class="visually-hidden"></div></div></article>
+        <div class="analysis-grid">
+          <article class="report-panel wide"><div class="report-panel-heading"><h3>每日收支與股票趨勢</h3><div class="chart-legend"><span class="income-dot"></span>收入 <span class="expense-dot"></span>支出 <span class="stock-dot"></span>股票</div></div><div id="dailyChart"></div></article>
+          <article class="report-panel wide"><h3>每月收支分類金額</h3><div class="monthly-category-grid"><section><h4>收入分類</h4><div id="monthlyIncomeCategories" class="income-category-list"></div></section><section><h4>支出分類</h4><div id="monthlyExpenseCategories" class="expense-category-list"></div></section></div></article>
+          <article class="report-panel"><h3>支出帳戶分布</h3><div id="monthlyExpenseBreakdown"></div></article>
+          <article class="report-panel"><h3>收入來源</h3><div id="monthlyIncomeBreakdown"></div></article>
+        </div>
+      </section>
+    </section>
+
+    <section class="app-view" id="yearlyView" data-view="yearly" hidden>
+      <section class="analysis-section">
+        <div class="analysis-heading"><div><p class="section-kicker">YEARLY REPORT</p><h2>年度收支分析</h2></div><select id="yearFilter" aria-label="年報年份"></select></div>
+        <div class="analysis-metrics with-stock"><article class="income"><p>年收入</p><strong id="yearlyIncome">$0</strong></article><article class="expense"><p>年支出</p><strong id="yearlyExpense">$0</strong></article><article class="stock"><p>股票損益</p><strong id="yearlyStock">$0</strong></article><article><p>年結餘</p><strong id="yearlyBalance">$0</strong></article><article><p>年度儲蓄率</p><strong id="yearlySavingsRate">—</strong></article></div>
+        <div class="analysis-grid">
+          <article class="report-panel wide yearly-trend-panel"><div class="report-panel-heading"><div><h3>1–12 月財務趨勢</h3><p class="panel-subtitle">每月收入、支出與股票損益折線圖</p></div><div class="chart-legend"><span class="income-dot"></span>收入 <span class="expense-dot"></span>支出 <span class="stock-dot"></span>股票</div></div><p class="chart-swipe-hint">← 左右滑動折線圖或月份卡片查看 →</p><div class="yearly-trend-scroll" id="yearlyTrendScroll"><div id="yearlyTrend" class="six-month-trend yearly-trend"><canvas id="yearlyTrendCanvas" role="img" aria-label="一至十二月收入、支出與股票損益折線圖"></canvas><div id="yearlyTrendTooltip" class="trend-tooltip" hidden></div><div id="yearlyTrendLabels" class="trend-month-labels yearly-month-labels" aria-hidden="true"></div><div id="yearlyTrendAccessibleData" class="visually-hidden"></div></div></div><div id="yearlyMonthCards" class="yearly-month-cards" aria-label="各月份財務摘要"></div></article>
+          <article class="report-panel wide year-insight"><h3>年度財務分析</h3><div id="yearlyInsights" class="yearly-insight-grid"></div></article>
+          <article class="report-panel wide"><h3>年度財務建議</h3><div id="yearlyAdvice" class="advice-list"></div></article>
+        </div>
+      </section>
+    </section>
+
+    <section class="app-view" id="settingsView" data-view="settings" hidden>
+      <section class="settings-section">
+        <div class="settings-heading"><div><p class="section-kicker">SETTINGS</p><h2>設定</h2></div><p>管理帳號、裝置資料與應用程式資訊。</p></div>
+        <div class="settings-grid">
+          <article class="settings-card account-settings-card">
+            <div class="settings-icon" aria-hidden="true">人</div>
+            <div class="settings-card-content"><p id="accountSettingLabel">登入帳號</p><strong id="settingsEmail"></strong><small id="settingsAccountNote">你的記帳資料會依此帳號分開保存。</small></div>
+            <button class="secondary-button" id="logoutButton" type="button">登出</button>
+          </article>
+          <article class="settings-card import-settings-card" id="importBanner">
+            <div class="settings-icon amber" aria-hidden="true">↥</div>
+            <div class="settings-card-content"><p id="importSettingLabel">裝置舊資料</p><strong id="importSettingTitle">找到這台裝置原本的記帳資料</strong><small id="importStatusText">正在檢查這台裝置…</small></div>
+            <button class="primary-button" id="importLocalButton" type="button" hidden>匯入舊資料</button>
+          </article>
+          <article class="settings-card version-switch-card">
+            <div class="settings-icon green" aria-hidden="true">⇄</div>
+            <div class="settings-card-content"><p>使用版本</p><strong id="currentModeName">雲端帳號版</strong><small id="currentModeNote">登入後可在手機與電腦同步資料。</small></div>
+            <a class="secondary-button settings-link-button" id="alternateModeLink" href="ledger-local-v71.html">開啟免登入版</a>
+          </article>
+          <article class="settings-info-card password-settings-card" id="passwordSettingsCard">
+            <div class="settings-info-heading"><div class="settings-icon green" aria-hidden="true">鎖</div><div><p>登入帳號</p><h3>變更密碼</h3></div></div>
+            <p>請先輸入目前密碼，再設定至少 8 個字元的新密碼。</p>
+            <form id="changePasswordForm" class="change-password-form">
+              <label>目前密碼<input id="currentPassword" type="password" autocomplete="current-password" minlength="8" maxlength="128" required></label>
+              <label>新密碼<input id="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+              <label>再次輸入新密碼<input id="confirmNewPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+              <p class="settings-form-error" id="changePasswordError" role="alert" hidden></p>
+              <button class="primary-button" id="changePasswordButton" type="submit">更新密碼</button>
+            </form>
+          </article>
+          <article class="settings-info-card custom-title-card">
+            <div class="settings-info-heading"><div class="settings-icon amber" aria-hidden="true">＋</div><div><p>新增交易</p><h3>自訂常用項目</h3></div></div>
+            <p>新增自己的項目名稱，之後會出現在新增交易的常見項目選單。</p>
+            <form id="customTitleForm" class="custom-title-form"><select id="customTitleType" aria-label="項目類型"><option value="expense">支出</option><option value="income">收入</option><option value="advance">代墊</option><option value="receivable">應收款</option></select><input id="customTitleName" maxlength="40" placeholder="輸入項目名稱" required><button class="primary-button" type="submit">新增</button></form>
+            <div id="customTitleList" class="custom-title-list"></div>
+          </article>
+          <article class="settings-info-card">
+            <div class="settings-info-heading"><div class="settings-icon" aria-hidden="true">日</div><div><p>關於我們</p><h3>日常帳本</h3></div><span>版本 71</span></div>
+            <p>日常帳本是一個為日常生活設計的繁體中文記帳工具，協助你整理收入、支出、代墊、應收款與不同帳戶之間的往來。</p>
+            <p>我們希望讓記帳保持簡單、清楚，讓你更容易了解每月與每年的財務狀況。</p>
+          </article>
+          <article class="settings-info-card privacy-card">
+            <div class="settings-info-heading"><div class="settings-icon green" aria-hidden="true">鎖</div><div><p>資料與安全</p><h3>隱私權說明</h3></div></div>
+            <ul id="privacyList"><li>每個 Email 帳號的帳本內容皆分開保存。</li><li>密碼經安全雜湊處理，不會以原始文字保存。</li><li>帳戶及交易資料僅用於提供記帳、同步與報表功能。</li><li>這台裝置的舊資料只會在你按下「匯入舊資料」後加入登入帳號。</li></ul>
+          </article>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="主要選單">
+    <button type="button" class="bottom-nav-button active" data-view-target="home" aria-current="page"><span>⌂</span><strong>首頁</strong></button>
+    <button type="button" class="bottom-nav-button" data-view-target="ledger"><span>▣</span><strong>帳戶</strong></button>
+    <button type="button" class="bottom-nav-button" data-view-target="calendar"><span>▦</span><strong>月曆</strong></button>
+    <button type="button" class="bottom-nav-button" data-view-target="monthly"><span>月</span><strong>月報</strong></button>
+    <button type="button" class="bottom-nav-button" data-view-target="yearly"><span>年</span><strong>年報</strong></button>
+    <button type="button" class="bottom-nav-button" data-view-target="settings"><span>⚙</span><strong>設定</strong></button>
+  </nav>
+
+  <dialog id="summaryDetailDialog" aria-labelledby="summaryDetailTitle">
+    <div class="summary-detail-inner"><div class="modal-header"><h2 id="summaryDetailTitle">交易明細</h2><button type="button" class="icon-button" id="closeSummaryDetail" aria-label="關閉明細">×</button></div><p id="summaryDetailPeriod"></p><strong id="summaryDetailTotal"></strong><p id="summaryDetailNote"></p><div id="summaryDetailList"></div><button type="button" class="secondary-button" id="exitSummaryDetail">返回</button></div>
+  </dialog>
+  <dialog id="transactionDialog">
+    <form id="transactionForm">
+      <div class="modal-header">
+        <div><p class="section-kicker">TRANSACTION</p><h2 id="dialogTitle">新增交易</h2></div>
+        <button class="icon-button" type="button" id="closeDialog" aria-label="關閉">×</button>
+      </div>
+      <input type="hidden" id="transactionId">
+      <details class="transaction-templates" id="templatePanel">
+        <summary>常用範本</summary>
+        <div id="templateList" class="template-list"></div>
+        <div class="template-save-row"><input id="templateName" maxlength="40" placeholder="範本名稱，例如：平日午餐" aria-label="範本名稱"><button type="button" id="saveTemplateButton" class="secondary-button">將目前內容存為範本</button></div>
+        <p>填好下方交易內容後即可存成範本；套用後仍需按「儲存交易」才會記帳。</p>
+      </details>
+      <fieldset class="type-options">
+        <legend>類型</legend>
+        <label><input type="radio" name="type" value="expense" checked><span>支出</span></label>
+        <label><input type="radio" name="type" value="income"><span>收入</span></label>
+        <label><input type="radio" name="type" value="stock"><span>股票獲利</span></label>
+        <label><input type="radio" name="type" value="advance"><span>代墊</span></label>
+        <label><input type="radio" name="type" value="receivable"><span>應收款</span></label>
+        <label><input type="radio" name="type" value="transfer"><span>轉帳</span></label>
+      </fieldset>
+      <div class="form-grid">
+        <label class="full" id="titleField">項目名稱<div class="title-input-row"><button type="button" class="category-picker-trigger" id="categoryPickerButton" aria-haspopup="dialog" aria-expanded="false"><span>選擇主分類、子分類</span><b aria-hidden="true">›</b></button><input id="title" required maxlength="40" placeholder="也可以自行輸入名稱"><select id="commonTitle" hidden aria-hidden="true" tabindex="-1"><option value="">選擇常見項目</option></select></div></label>
+        <div class="amount-field-wrap" id="amountField"><label><span id="amountLabel">金額（TWD）</span><span class="amount-input-row"><input id="amount" required type="text" inputmode="none" autocomplete="off" placeholder="點一下開啟計算機"><button class="calculator-toggle" id="calculatorToggle" type="button" aria-label="開啟計算機" aria-expanded="false">計算機</button></span></label>
+        <div class="calculator-panel" id="calculatorPanel" hidden>
+          <output id="calculatorDisplay" aria-live="polite">0</output>
+          <div class="calculator-keys" id="calculatorKeys">
+            <button type="button" data-calc="clear">AC</button><button type="button" data-calc="backspace" aria-label="刪除一位">⌫</button><button type="button" data-calc="operator" value="÷">÷</button><button type="button" data-calc="operator" value="×">×</button>
+            <button type="button" data-calc="digit" value="7">7</button><button type="button" data-calc="digit" value="8">8</button><button type="button" data-calc="digit" value="9">9</button><button type="button" data-calc="operator" value="−">−</button>
+            <button type="button" data-calc="digit" value="4">4</button><button type="button" data-calc="digit" value="5">5</button><button type="button" data-calc="digit" value="6">6</button><button type="button" data-calc="operator" value="+">＋</button>
+            <button type="button" data-calc="digit" value="1">1</button><button type="button" data-calc="digit" value="2">2</button><button type="button" data-calc="digit" value="3">3</button><button class="calculator-equals" type="button" data-calc="equals">＝</button>
+            <button class="calculator-zero" type="button" data-calc="digit" value="0">0</button><button type="button" data-calc="decimal" value=".">.</button>
+          </div>
+        </div></div>
+        <label>日期<input id="date" required type="date"></label>
+        <div class="full stock-fields" id="stockFields" hidden>
+          <fieldset class="stock-direction">
+            <legend>本次結果</legend>
+            <label><input type="radio" name="stockDirection" value="profit" checked><span>獲利</span></label>
+            <label><input type="radio" name="stockDirection" value="loss"><span>虧損</span></label>
+          </fieldset>
+          <label>股票名稱<input id="stockName" maxlength="40" placeholder="例如：台積電"></label>
+          <label>交易幣別<select id="stockCurrency"><option value="TWD">TWD 台幣</option><option value="USD">USD 美元</option><option value="JPY">JPY 日圓</option><option value="EUR">EUR 歐元</option><option value="CNY">CNY 人民幣</option><option value="HKD">HKD 港幣</option><option value="GBP">GBP 英鎊</option><option value="KRW">KRW 韓元</option><option value="AUD">AUD 澳幣</option></select></label>
+          <label id="stockExchangeRateField">對台幣匯率<input id="stockExchangeRate" type="text" inputmode="decimal" autocomplete="off" value="1" placeholder="例如：32"><small id="stockExchangeRateHint">1 TWD = 1 TWD</small></label>
+          <label><span id="stockPrincipalLabel">投入本金（TWD）</span><input id="stockPrincipal" type="text" inputmode="decimal" autocomplete="off" placeholder="100000"></label>
+          <label><span id="stockProfitLabel">獲利／虧損金額（TWD）</span><input id="stockProfit" type="text" inputmode="decimal" autocomplete="off" placeholder="輸入正數金額"></label>
+          <label>獲利率<output id="stockRate" class="calculated-rate">0.00%</output></label>
+          <div class="stock-conversion-preview" id="stockConversionPreview">換算後金額會顯示在這裡</div>
+        </div>
+        <label class="full" id="accountField"><span id="accountFieldLabel">帳戶</span>
+          <select id="account" required></select>
+        </label>
+        <div class="full transfer-fields" id="transferFields" hidden>
+          <label>轉出帳戶
+            <select id="fromAccount"></select>
+          </label>
+          <span class="transfer-arrow" aria-hidden="true">→</span>
+          <label>轉入帳戶
+            <select id="toAccount"></select>
+          </label>
+          <label class="transfer-to-amount"><span id="toAmountLabel">轉入金額</span><input id="toAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="依匯率自動換算，也可修改"></label>
+        </div>
+        <div class="full receivable-fields" id="receivableFields" hidden>
+          <label>客戶／欠款人<input id="customer" maxlength="30" placeholder="例如：王先生"></label>
+          <label>預計收款日<input id="dueDate" type="date"></label>
+        </div>
+        <label id="personField" class="full" hidden>代墊對象<input id="person" maxlength="30" placeholder="例如：小美"></label>
+        <label class="full">備註（選填）<textarea id="note" maxlength="100" rows="3" placeholder="補充這筆交易的資訊"></textarea></label>
+      </div>
+      <div class="form-actions">
+        <button class="secondary-button" type="button" id="cancelDialog">取消</button>
+        <button class="secondary-button continue-button" type="submit" id="saveAndContinueButton" value="continue">儲存並繼續新增</button>
+        <button class="primary-button" type="submit">儲存交易</button>
+      </div>
+    </form>
+    <div class="category-picker-overlay" id="categoryPickerOverlay" hidden>
+      <section class="category-picker-panel" role="dialog" aria-modal="true" aria-labelledby="categoryPickerTitle">
+        <div class="category-picker-handle" aria-hidden="true"></div>
+        <div class="category-picker-header"><div><p class="section-kicker">CATEGORY</p><h3 id="categoryPickerTitle">選擇分類</h3><p class="category-picker-selection">請先選擇主分類</p></div><button type="button" class="icon-button" id="closeCategoryPicker" aria-label="關閉分類選單">×</button></div>
+        <div class="category-picker-headings" aria-hidden="true"><strong>主分類</strong><strong>子分類</strong></div>
+        <div class="category-picker-columns"><div class="category-main-list" id="mainCategoryList"></div><div class="category-sub-list" id="subCategoryList"></div></div>
+        <form id="categoryAddForm" class="category-add-form">
+          <label>新增分類<select id="categoryAddKind"><option value="main">主分類</option><option value="sub">子分類</option></select></label>
+          <label><span id="categoryAddLabel">主分類名稱</span><input id="categoryAddName" maxlength="40" required placeholder="輸入名稱"></label>
+          <button type="submit" id="categoryAddButton" class="primary-button">新增</button>
+          <p id="categoryAddStatus" role="status">可自行新增主分類或子分類。</p>
+        </form>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog id="accountDialog" class="account-dialog">
+    <div class="account-dialog-inner">
+      <div class="modal-header">
+        <div><p class="section-kicker">ACCOUNT MANAGEMENT</p><h2>帳戶管理</h2></div>
+        <div class="account-dialog-header-actions"><button class="secondary-button account-order-edit" type="button" id="editAccountOrderButton" aria-pressed="false">編輯排序</button><button class="icon-button" type="button" id="closeAccountDialog" aria-label="關閉">×</button></div>
+      </div>
+      <div class="rate-update-bar">
+        <div><strong>每日自動匯率</strong><small id="rateUpdatedStatus">尚未更新</small></div>
+        <button class="secondary-button" id="refreshRatesButton" type="button">立即更新</button>
+      </div>
+      <p class="account-drag-status" id="accountDragStatus" role="status" hidden></p>
+      <div id="accountList" class="account-list"></div>
+      <form id="accountForm" class="account-form">
+        <input type="hidden" id="accountId">
+        <h3 id="accountFormTitle">新增帳戶</h3>
+        <div class="form-grid">
+          <label>大分類
+            <select id="accountType" required>
+              <option value="cash">現金</option>
+              <option value="bank">銀行</option>
+              <option value="credit">信用卡</option>
+              <option value="electronic_payment">電子支付</option>
+              <option value="stored_value">儲值卡</option>
+              <option value="loan">貸款</option>
+              <option value="securities">證券</option>
+              <option value="real_estate">不動產</option>
+              <option value="insurance">保險</option>
+              <option value="other">其他分類</option>
+            </select>
+          </label>
+          <label>帳戶名稱<input id="accountName" required maxlength="30" placeholder="例如：薪轉銀行"></label>
+          <label>幣別
+            <select id="accountCurrency" required>
+              <option value="TWD">TWD 新台幣</option><option value="USD">USD 美元</option><option value="JPY">JPY 日圓</option><option value="CNY">CNY 人民幣</option><option value="HKD">HKD 港幣</option><option value="EUR">EUR 歐元</option><option value="GBP">GBP 英鎊</option><option value="KRW">KRW 韓元</option><option value="AUD">AUD 澳幣</option><option value="CAD">CAD 加幣</option><option value="SGD">SGD 新加坡幣</option><option value="THB">THB 泰銖</option>
+            </select>
+          </label>
+          <label>匯率方式
+            <select id="rateMode"><option value="auto">每日自動更新</option><option value="manual">手動設定</option></select>
+          </label>
+          <label class="full" id="exchangeRateField">換算台幣匯率<input id="exchangeRate" type="number" min="0.000001" step="0.000001" inputmode="decimal" value="1"><small class="field-hint" id="exchangeRateHint">1 TWD = 1 TWD</small></label>
+          <label class="full"><span id="initialBalanceLabel">初始金額（TWD）</span><input id="initialBalance" required type="number" step="0.01" inputmode="decimal" value="0"><small class="field-hint">信用卡與貸款請填目前未繳金額，系統會自動列為負債。</small></label>
+          <label class="full net-worth-toggle"><input id="includeInNetWorth" type="checkbox" checked><span><strong>計入總資產</strong><small>關閉後仍可正常記帳，但不列入淨資產、資產與負債統計。</small></span></label>
+        </div>
+        <div class="form-actions">
+          <button class="secondary-button" type="button" id="resetAccountForm">清除</button>
+          <button class="primary-button" type="submit">儲存帳戶</button>
+        </div>
+      </form>
+      <p class="rate-attribution">匯率每日更新，僅供記帳換算參考。<a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates by Exchange Rate API</a></p>
+      <button class="secondary-button account-exit-button" id="exitAccountManagerButton" type="button">離開帳戶管理</button>
+    </div>
+  </dialog>
+
+  <dialog id="accountDetailDialog" class="account-dialog">
+    <div class="account-dialog-inner">
+      <div class="modal-header">
+        <div><p class="section-kicker">ACCOUNT ACTIVITY</p><h2 id="accountDetailTitle">帳戶明細</h2></div>
+        <button class="icon-button" type="button" id="closeAccountDetail" aria-label="關閉">×</button>
+      </div>
+      <div class="detail-balance"><span>目前餘額</span><strong id="accountDetailBalance">$0</strong></div>
+      <div id="accountDetailList" class="account-detail-list"></div>
+    </div>
+  </dialog>
+
+  <dialog id="confirmDialog" class="confirm-dialog">
+    <form method="dialog">
+      <div class="confirm-icon">!</div><h2>刪除這筆交易？</h2><p>刪除後將無法復原。</p>
+      <div class="form-actions"><button class="secondary-button" value="cancel">取消</button><button class="danger-button" value="confirm">確認刪除</button></div>
+    </form>
+  </dialog>
+  <dialog id="recoveryDialog" class="confirm-dialog">
+    <form id="recoveryForm">
+      <div class="confirm-icon recovery-icon">✓</div>
+      <h2>標記代墊已收回</h2>
+      <p>請選擇實際收到款項的日期。</p>
+      <input type="hidden" id="recoveryId">
+      <label class="recovery-date-label">收回日期
+        <input id="recoveredDate" type="date" required>
+      </label>
+      <label class="recovery-date-label">收回到哪個帳戶
+        <select id="recoveredAccount" required></select>
+      </label>
+      <div class="form-actions">
+        <button class="secondary-button" type="button" id="cancelRecovery">取消</button>
+        <button class="primary-button" type="submit">確認收回</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="receivableDialog" class="confirm-dialog">
+    <form id="receivableForm">
+      <div class="confirm-icon recovery-icon">✓</div>
+      <h2>標記應收款已收到</h2>
+      <p>請選擇實際收到款項的日期與帳戶。</p>
+      <input type="hidden" id="receivableId">
+      <label class="recovery-date-label">收款日期
+        <input id="receivedDate" type="date" required>
+      </label>
+      <label class="recovery-date-label">收到哪個帳戶
+        <select id="receivedAccount" required></select>
+      </label>
+      <div class="form-actions">
+        <button class="secondary-button" type="button" id="cancelReceivable">取消</button>
+        <button class="primary-button" type="submit">確認收款</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

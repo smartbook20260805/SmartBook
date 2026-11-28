@@ -1,0 +1,7 @@
+node_modules/
+.next/
+.open-next/
+dist/
+tmp/
+site-build.tar.gz
+npm-debug.log*
