@@ -15,8 +15,8 @@
   <link rel="manifest" href="manifest.webmanifest?v=66">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/app-icon-180.png?v=66">
   <link rel="icon" type="image/png" sizes="192x192" href="assets/app-icon-192.png?v=66">
-  <link rel="stylesheet" href="css/style-v76.css">
-  <script src="js/app-v76.js" defer></script>
+  <link rel="stylesheet" href="css/style-v76.css?migration=20261128">
+  <script src="js/app-v76.js?migration=20261128" defer></script>
 </head>
 <body class="auth-pending">
   <dialog id="accountChoiceDialog" class="account-choice-dialog" aria-labelledby="accountChoiceTitle">
@@ -142,6 +142,7 @@
             <div class="settings-icon amber" aria-hidden="true">↥</div>
             <div class="settings-card-content"><p id="importSettingLabel">裝置舊資料</p><strong id="importSettingTitle">找到這台裝置原本的記帳資料</strong><small id="importStatusText">正在檢查這台裝置…</small></div>
             <button class="primary-button" id="importLocalButton" type="button" hidden>匯入舊資料</button>
+<button class="secondary-button" id="legacyImportOpenButton" type="button">從舊網站搬移</button>
           </article>
           <article class="settings-card version-switch-card">
             <div class="settings-icon green" aria-hidden="true">⇄</div>
@@ -386,6 +387,22 @@
       <div class="form-actions">
         <button class="secondary-button" type="button" id="cancelReceivable">取消</button>
         <button class="primary-button" type="submit">確認收款</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="legacyImportDialog" class="legacy-import-dialog" aria-labelledby="legacyImportTitle">
+    <form id="legacyImportForm">
+      <div class="modal-header">
+        <div><p class="section-kicker">DATA TRANSFER</p><h2 id="legacyImportTitle">搬移舊網站帳本</h2></div>
+        <button class="icon-button" type="button" id="closeLegacyImport" aria-label="關閉">×</button>
+      </div>
+      <p class="legacy-import-note">貼上舊帳本資料內容後匯入。匯入會以舊帳本的帳戶、交易、分類與範本取代目前帳號內容。</p>
+      <label class="legacy-import-label" for="legacyImportJson">舊帳本資料</label>
+      <textarea id="legacyImportJson" rows="8" spellcheck="false" autocomplete="off" placeholder="貼上舊帳本資料…" required></textarea>
+      <p id="legacyImportStatus" class="legacy-import-status" role="status" aria-live="polite" hidden></p>
+      <div class="form-actions">
+        <button class="secondary-button" type="button" id="cancelLegacyImport">取消</button>
+        <button class="primary-button" id="legacyImportSubmit" type="submit">匯入舊帳本</button>
       </div>
     </form>
   </dialog>

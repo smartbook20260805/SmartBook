@@ -185,6 +185,7 @@
     return legacyTransactions.length > 0 || legacyAccounts.some((account) => Number(account.initialBalance || 0) !== 0 || !["cash", "bank", "post", "credit"].includes(account.id));
   }
   function renderImportSetting() {
+    $("legacyImportOpenButton").hidden = LOCAL_MODE;
     if (LOCAL_MODE) {
       $("importSettingLabel").textContent = "資料保存位置";
       $("importSettingTitle").textContent = "目前這台裝置";
@@ -2425,6 +2426,420 @@
     renderAll();
     renderImportSetting();
     await syncCloudData(true);
+  });
+Warning: truncated output (original token count: 33177)
+Total output lines: 2299
+
+  $("legacyImportOpenButton").hidden = true;
+      $("importSettingLabel").textContent = "資料保存位置";
+      $("importSettingTitle").textContent = "目前這台裝置";
+      $("importStatusText").textContent = "帳戶與交易只保存在這個瀏覽器。清除網站資料或更換裝置後，資料不會自動同步。";
+      $("importLocalButton").hidden = true;
+      return;
+    }
+    $("legacyImportOpenButton").hidden = false;
+    const importChoice = localStorage.getItem(`daily-ledger-import-choice-${currentUser.id}`);
+    const hasLegacyData = legacyDataIsMeaningful();
+    if (importChoice === "imported") {
+      $("importStatusText").textContent = "這台裝置的舊資料已匯入目前帳號。";
+      $("importLocalButton").hidden = true;
+      return;
+    }
+    if (hasLegacyData && transactions.length === 0) {
+      $("importStatusText").textContent = `找到 ${legacyTransactions.length} 筆舊交易，可由你決定是否匯入目前帳號。`;
+      $("importLocalButton").hidden = false;
+      return;
+    }
+    if (hasLegacyData) {
+      $("importStatusText").textContent = "目前帳號已有記帳資料，為避免覆蓋，舊資料匯入已停用。";
+      $("importLocalButton").hidden = true;
+      return;
+    }
+    $("importStatusText").textContent = "這台裝置目前沒有可匯入的舊記帳資料。";
+    $("importLocalButton").hidden = true;
+  }
+  function configureModeUI() {
+    if (!LOCAL_MODE) return;
+    document.title = "日常帳本｜免登入裝置版";
+    $("modeBadge").textContent = "免登入版・僅存此裝置";
+    $("modeBadge").classList.add("local");
+    $("accountSettingLabel").textContent = "使用方式";
+    $("settingsEmail").textContent = "不需要登入帳號";
+    $("settingsAccountNote").textContent = "開啟這個連結即可使用，不會同步到其他裝置。";
+    $("logoutButton").hidden = true;
+    $("passwordSettingsCard").hidden = true;
+    $("currentModeName").textContent = "免登入裝置版";
+    $("currentModeNote").textContent = "資料只保存在目前瀏覽器。";
+    $("alternateModeLink").href = "ledger-v71.html";
+    $("alternateModeLink").textContent = "開啟帳號登入版";
+    $("privacyList").innerHTML = "<li>免登入版不會將帳本內容傳送到雲端帳號。</li><li>帳戶與交易資料保存在目前瀏覽器的 localStorage。</li><li>清除瀏覽器網站資料，可能會一併刪除帳本內容。</li><li>更換手機、電腦或瀏覽器時，資料不會自動同步。</li>";
+  }
+  function enterLocalApp() {
+    try { customCategories = normalizeCategories(JSON.parse(localStorage.getItem(CATEGORY_KEY) || "{}")); } catch { customCategories = normalizeCategories({}); }
+    try { const stored = JSON.parse(localStorage.getItem(TEMPLATE_KEY) || "[]"); transactionTemplates = Array.isArray(stored) ? stored : []; } catch { transactionTemplates = []; }
+    currentUser = { id: "local-device", email: "" };
+    accounts = normalizeAccounts(legacyAccounts.length ? legacyAccounts : defaultAccounts());
+    transactions = legacyTransactions;
+    customTitles = loadCustomTitles();
+    configureModeUI();
+    $("authScreen").hidden = true;
+    document.body.classList.remove("auth-pending");
+    renderInitialApp();
+    switchView("home");
+    renderImportSetting();
+    refreshExchangeRates();
+  }
+  async function enterApp(user) {
+    const data = await api("/api/data");
+    currentUser = user;
+    accounts = normalizeAccounts(Array.isArray(data.accounts) && data.accounts.length ? data.accounts : defaultAccounts());
+    transactions = Array.isArray(data.transactions) ? data.transactions : [];
+    customTitles = normalizeCustomTitles(data.customTitles || {});
+    customCategories = normalizeCategories(data.customTitles?.__categories);
+    transactionTemplates = Array.isArray(data.customTitles?.__templates) ? data.customTitles.__templates : [];
+    $("settingsEmail").textContent = user.email;
+    $("authScreen").hidden = true;
+    document.body.classList.remove("auth-pending");
+    renderInitialApp();
+    switchView("home");
+    renderImportSetting();
+    refreshExchangeRates();
+  }
+  async function initializeAuth() {
+    if (LOCAL_MODE) {
+      enterLocalApp();
+      return;
+    }
+    setAuthMode("login");
+    try {
+      const data = await api("/api/auth/me");
+      await enterApp(data.user);
+    } catch {
+      $("authScreen").hidden = false;
+      document.body.classList.add("auth-pending");
+    }
+  }
+  function money(value) {
+    return new Intl.NumberFormat("zh-TW", {
+      style: "currency",
+      currency: "TWD",
+      maximumFractionDigits: 0
+    }).format(value);
+  }
+  function currencyMoney(value, currency = "TWD") {
+    const noDecimals = currency === "JPY" || currency === "KRW";
+    return new Intl.NumberFormat("zh-TW", {
+      style: "currency",
+      currency,
+      currencyDisplay: "code",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: noDecimals ? 0 : 2
+    }).format(Number(value || 0));
+  }
+  function accountRate(account) {
+    if (!account || account.currency === "TWD") return 1;
+    const rate = Number(account.exchangeRate || 1);
+    return rate > 0 ? rate : 1;
+  }
+  function accountMoney(value, id) {
+    return currencyMoney(value, getAccount(id)?.currency || "TWD");
+  }
+  function toTwd(value, accountOrId) {
+    const account = typeof accountOrId === "string" ? accounts.find((item) => item.id === accountOrId) : accountOrId;
+    return Number(value || 0) * accountRate(account);
+  }
+  function transactionTwdAmount(transaction) {
+    if (transaction.type === "receivable") return Number(transaction.amount || 0);
+    const accountId = transaction.type === "transfer"
+        ? transaction.fromAccount
+        : transaction.account;
+    return toTwd(transaction.amount, accountId);
+  }
+  function transactionCurrency(transaction) {
+    if (transaction.type === "receivable") return "TWD";
+    const accountId = transaction.type === "transfer" ? transaction.fromAccount : transaction.account;
+    return accounts.find((item) => item.id === accountId)?.currency || "TWD";
+  }
+  function transactionMoney(value, transaction) {
+    return currencyMoney(value, transactionCurrency(transaction));
+  }
+  function loadRateCache() {
+    try {
+      const data = JSON.parse(localStorage.getItem(RATE_CACHE_KEY));
+      return data && data.rates ? data : null;
+    } catch { return null; }
+  }
+  function rateStatusText(updatedAt, fallback = false) {
+    if (!updatedAt) return fallback ? "目前使用帳戶中已保存的匯率" : "尚未更新";
+    const date = new Date(updatedAt);
+    const label = Number.isNaN(date.getTime()) ? updatedAt : new Intl.DateTimeFormat("zh-TW", { year: "numeric", month: "numeric", day: "numeric" }).format(date);
+    return `${fallback ? "連線失敗，沿用 " : "最近更新："}${label}`;
+  }
+  function applyExchangeRates(rateData) {
+    let changed = false;
+    accounts = accounts.map((account) => {
+      if (account.currency === "TWD") return { ...account, exchangeRate: 1 };
+      if (account.rateMode === "manual" || !Number(rateData?.rates?.[account.currency])) return account;
+      const nextRate = Number(rateData.rates[account.currency]);
+      if (Math.abs(nextRate - Number(account.exchangeRate || 0)) < 0.0000001 && account.rateUpdatedAt === rateData.updatedAt) return account;
+      changed = true;
+      return { ...account, exchangeRate: nextRate, rateUpdatedAt: rateData.updatedAt };
+    });
+    if (changed) {
+      saveAccounts();
+      renderAll();
+      if (els.accountDialog.open) renderAccountList();
+    }
+  }
+  async function refreshExchangeRates(force = false) {
+    const status = $("rateUpdatedStatus");
+    const button = $("refreshRatesButton");
+    const cached = loadRateCache();
+    if (cached) applyExchangeRates(cached);
+    if (!force && cached && Date.now() - Number(cached.fetchedAt || 0) < RATE_CACHE_MS) {
+      status.textContent = rateStatusText(cached.updatedAt);
+      return;
+    }
+    if (button) button.disabled = true;
+    status.textContent = "正在更新匯率…";
+    try {
+      const data = await api("/api/exchange-rates");
+      const rateData = { ...data, fetchedAt: Date.now() };
+      localStorage.setItem(RATE_CACHE_KEY, JSON.stringify(rateData));
+      applyExchangeRates(rateData);
+      status.textContent = rateStatusText(rateData.updatedAt);
+      if (force) notify("匯率已更新");
+    } catch {
+      status.textContent = rateStatusText(cached?.updatedAt, true);
+      if (force) notify("目前無法連線，已沿用最近匯率");
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+  function stockRate(principal, profit) {
+    const base = moneyInputValue(principal);
+    return base > 0 ? (moneyInputValue(profit) / base) * 100 : 0;
+  }
+  function moneyInputValue(value) {
+    const normalized = String(value ?? "")
+      .trim()
+      .replace(/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 65248))
+      .replace(/[，,\s]/g, "")
+      .replace(/[．。]/g, ".")
+      .replace(/[−－]/g, "-");
+    const number = Number(normalized);
+    return Number.isFinite(number) ? number : 0;
+  }
+  function calculatorResult(expression) {
+    const compact = expression.replace(/\s/g, "");
+    const tokens = compact.match(/\d*\.?\d+|[+−×÷]/g) || [];
+    if (!tokens.length || tokens.join("") !== compact || /[+−×÷]$/.test(compact)) return null;
+    const values = tokens.map((token) => (/^[+−×÷]$/.test(token) ? token : Number(token)));
+    for (let index = 1; index < values.length - 1;) {
+      const operator = values[index];
+      if (operator === "×" || operator === "÷") {
+        if (operator === "÷" && values[index + 1] === 0) return null;
+        const result = operator === "×" ? values[index - 1] * values[index + 1] : values[index - 1] / values[index + 1];
+        values.splice(index - 1, 3, result);
+        index = 1;
+      } else index += 2;
+    }
+    let result = Number(values[0]);
+    for (let…28177 tokens truncated…ner("click", (event) => {
+    const button = event.target.closest("[data-custom-title-type]");
+    if (!button) return;
+    const type = button.dataset.customTitleType;
+    customTitles[type] = (customTitles[type] || []).filter((name) => name !== button.dataset.customTitleName);
+    saveCustomTitles();
+    renderCustomTitles();
+    refreshCommonTitles();
+    notify("自訂項目已刪除");
+  });
+  ["stockPrincipal", "stockProfit", "stockExchangeRate"].forEach((id) => $(id).addEventListener("input", updateStockRate));
+  $("stockCurrency").addEventListener("change", () => {
+    updateStockCurrencyRate(true);
+    updateTransactionCurrencyLabels();
+  });
+  ["amount", "fromAccount", "toAccount"].forEach((id) => $(id).addEventListener(id === "amount" ? "input" : "change", () => { updateTransactionCurrencyLabels(); updateTransferAmount(); }));
+  $("calculatorToggle").addEventListener("click", () => {
+    const opening = $("calculatorPanel").hidden;
+    if (opening) openCalculator();
+    else closeCalculator();
+  });
+  $("amount").addEventListener("focus", openCalculator);
+  $("calculatorKeys").addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-calc]");
+    if (!button) return;
+    const action = button.dataset.calc;
+    if (action === "clear") calculatorExpression = "";
+    else if (action === "backspace") calculatorExpression = calculatorExpression.slice(0, -1);
+    else if (action === "operator") {
+      if (!calculatorExpression) return;
+      calculatorJustEvaluated = false;
+      calculatorExpression = /[+−×÷]$/.test(calculatorExpression)
+        ? `${calculatorExpression.slice(0, -1)}${button.value}`
+        : `${calculatorExpression}${button.value}`;
+    } else if (action === "decimal") {
+      if (calculatorJustEvaluated) calculatorExpression = "";
+      calculatorJustEvaluated = false;
+      const currentNumber = calculatorExpression.split(/[+−×÷]/).pop();
+      if (!currentNumber.includes(".")) calculatorExpression += currentNumber ? "." : "0.";
+    } else if (action === "digit") {
+      if (calculatorJustEvaluated) calculatorExpression = "";
+      calculatorJustEvaluated = false;
+      calculatorExpression += button.value;
+    }
+    else if (action === "equals") {
+      const result = calculatorResult(calculatorExpression);
+      if (result === null) {
+        notify("算式不正確，請重新輸入");
+        return;
+      }
+      calculatorExpression = String(Math.round((result + Number.EPSILON) * 1000000) / 1000000);
+      calculatorJustEvaluated = true;
+      $("amount").value = calculatorExpression;
+      $("amount").dispatchEvent(new Event("input", { bubbles: true }));
+      closeCalculator();
+    }
+    if (action === "clear" || action === "backspace") calculatorJustEvaluated = false;
+    renderCalculator();
+  });
+  $("account").addEventListener("change", () => { updateTransactionCurrencyLabels(); updateStockRate(); });
+  document.querySelectorAll('input[name="stockDirection"]').forEach((el) => el.addEventListener("change", updateStockRate));
+  $("loginModeButton").addEventListener("click", () => setAuthMode("login"));
+  $("registerModeButton").addEventListener("click", () => setAuthMode("register"));
+  $("passwordToggle").addEventListener("click", () => {
+    const passwordInput = $("authPassword");
+    const willShowPassword = passwordInput.type === "password";
+    passwordInput.type = willShowPassword ? "text" : "password";
+    $("passwordToggle").setAttribute("aria-label", willShowPassword ? "隱藏密碼" : "顯示密碼");
+    $("passwordToggle").setAttribute("aria-pressed", String(willShowPassword));
+    passwordInput.focus({ preventScroll: true });
+  });
+  $("authForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const mode = $("authForm").dataset.mode || "login";
+    const email = $("authEmail").value.trim();
+    const password = $("authPassword").value;
+    $("authSubmit").disabled = true;
+    $("authSubmit").textContent = mode === "register" ? "正在建立帳號…" : "正在登入…";
+    $("authError").hidden = true;
+    try {
+      const data = await api(`/api/auth/${mode === "register" ? "register" : "login"}`, { method: "POST", body: JSON.stringify({ email, password }) });
+      await enterApp(data.user);
+    } catch (error) {
+      showAuthError(error.message || "無法登入，請稍後再試");
+    } finally {
+      $("authSubmit").disabled = false;
+      $("authSubmit").textContent = mode === "register" ? "註冊並開始使用" : "登入";
+    }
+  });
+  $("logoutButton").addEventListener("click", async () => {
+    $("logoutButton").disabled = true;
+    await syncCloudData();
+    try { await api("/api/auth/logout", { method: "POST", body: "{}" }); } catch {}
+    window.location.reload();
+  });
+  $("changePasswordForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const currentPassword = $("currentPassword").value;
+    const newPassword = $("newPassword").value;
+    const confirmPassword = $("confirmNewPassword").value;
+    const errorElement = $("changePasswordError");
+    const button = $("changePasswordButton");
+    errorElement.hidden = true;
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      errorElement.textContent = "新密碼需為 8～128 個字元";
+      errorElement.hidden = false;
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      errorElement.textContent = "兩次輸入的新密碼不一致";
+      errorElement.hidden = false;
+      return;
+    }
+    if (currentPassword === newPassword) {
+      errorElement.textContent = "新密碼不能和目前密碼相同";
+      errorElement.hidden = false;
+      return;
+    }
+    button.disabled = true;
+    button.textContent = "正在更新…";
+    try {
+      await api("/api/auth/change-password", { method: "POST", body: JSON.stringify({ currentPassword, newPassword }) });
+      $("changePasswordForm").reset();
+      notify("密碼已更新");
+    } catch (error) {
+      errorElement.textContent = error.message || "密碼更新失敗，請稍後再試";
+      errorElement.hidden = false;
+    } finally {
+      button.disabled = false;
+      button.textContent = "更新密碼";
+    }
+  });
+  $("importLocalButton").addEventListener("click", async () => {
+    accounts = normalizeAccounts(legacyAccounts.length ? legacyAccounts : defaultAccounts());
+    transactions = legacyTransactions;
+    localStorage.setItem(`daily-ledger-import-choice-${currentUser.id}`, "imported");
+    renderAll();
+    renderImportSetting();
+    await syncCloudData(true);
+  });
+  $("legacyImportOpenButton").addEventListener("click", () => {
+    $("legacyImportStatus").hidden = true;
+    $("legacyImportStatus").classList.remove("error");
+    $("legacyImportDialog").showModal();
+  });
+  ["closeLegacyImport", "cancelLegacyImport"].forEach((id) =>
+    $(id).addEventListener("click", () => $("legacyImportDialog").close())
+  );
+  $("legacyImportForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const status = $("legacyImportStatus");
+    const button = $("legacyImportSubmit");
+    status.hidden = true;
+    status.classList.remove("error");
+    let backup;
+    try {
+      backup = JSON.parse($("legacyImportJson").value);
+      if (!backup || !Array.isArray(backup.accounts) || !Array.isArray(backup.transactions) || !backup.customTitles || typeof backup.customTitles !== "object" || Array.isArray(backup.customTitles)) {
+        throw new Error("資料格式不符，請使用舊帳本的完整資料內容。");
+      }
+      if (!backup.accounts.length || backup.accounts.length > 200 || backup.transactions.length > 20000) {
+        throw new Error("帳戶或交易筆數不正確，請確認貼上的是完整資料。");
+      }
+    } catch (error) {
+      status.textContent = error instanceof SyntaxError ? "資料格式無法辨識，請確認內容完整後再貼上。" : error.message;
+      status.classList.add("error");
+      status.hidden = false;
+      return;
+    }
+    const defaultAccountNames = { cash: "現金", bank: "銀行", post: "郵局", credit: "信用卡" };
+    const hasCurrentData = transactions.length > 0 || accounts.some((account) => !defaultAccountNames[account.id] || account.name !== defaultAccountNames[account.id] || Number(account.initialBalance || 0) !== 0);
+    if (hasCurrentData && !window.confirm("目前帳號已有資料。匯入會以舊帳本的帳戶、交易、分類與範本完整取代目前內容，確定繼續嗎？")) return;
+    const incomingAccounts = normalizeAccounts(backup.accounts);
+    const incomingTransactions = backup.transactions;
+    const incomingCustomTitles = normalizeCustomTitles(backup.customTitles);
+    const incomingCategories = normalizeCategories(backup.customTitles.__categories);
+    const incomingTemplates = Array.isArray(backup.customTitles.__templates) ? backup.customTitles.__templates : [];
+    button.disabled = true;
+    button.textContent = "正在搬移…";
+    try {
+      await api("/api/categories", { method: "PUT", body: JSON.stringify({ categories: incomingCategories }) });
+      await api("/api/templates", { method: "PUT", body: JSON.stringify({ templates: incomingTemplates }) });
+      await api("/api/data", { method: "PUT", body: JSON.stringify({ accounts: incomingAccounts, transactions: incomingTransactions, customTitles: incomingCustomTitles }) });
+      await enterApp(currentUser);
+      $("legacyImportJson").value = "";
+      $("legacyImportDialog").close();
+      notify(`搬移完成：${incomingAccounts.length} 個帳戶、${incomingTransactions.length} 筆交易`);
+    } catch (error) {
+      status.textContent = error.message || "搬移失敗，請確認連線後再試。";
+      status.classList.add("error");
+      status.hidden = false;
+    } finally {
+      button.disabled = false;
+      button.textContent = "匯入舊帳本";
+    }
   });
   $("addButton").addEventListener("click", () => openTransactionForm());
   $("quickAddButton").addEventListener("click", () => openTransactionForm());
